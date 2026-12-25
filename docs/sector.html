@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Galileo’s sector · Analog instruments</title>
+<link rel="stylesheet" href="instruments.css">
+<style>
+.arm{fill:var(--wood);stroke:var(--brass);stroke-width:2}
+.pivot{fill:var(--brass);stroke:var(--ink);stroke-width:1.5}
+.line-ar{stroke:var(--ink);stroke-width:1}
+.line-pl{stroke:var(--verdigris);stroke-width:1}
+.lab-pl{fill:var(--verdigris)}
+.span1{stroke:var(--red);stroke-width:2.5}
+.span2{stroke:var(--verdigris);stroke-width:2.5;stroke-dasharray:6 4}
+.pt1{fill:var(--red)} .pt2{fill:var(--verdigris)}
+.small{font-size:10px}
+.stage svg{max-width:720px;cursor:grab}
+.stage svg:active{cursor:grabbing}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a href="index.html">Analog instruments</a><span>Calculating</span></header>
+<h1>Galileo’s sector</h1>
+<p class="lede">Galileo sold this hinged instrument, with a printed manual, to students in Padua around 1600. Drag anywhere to open or close the arms. The spans between matching marks on the two arms form similar triangles, so they keep their proportions at any opening.</p>
+
+<div class="controls">
+  <label>Line
+    <select id="line">
+      <option value="ar">Arithmetic (lengths)</option>
+      <option value="pl">Planes (areas)</option>
+    </select>
+  </label>
+  <label>First mark <input id="n" type="number" value="100" min="1" style="width:5.5rem"></label>
+  <label>Second mark <input id="m" type="number" value="60" min="1" style="width:5.5rem"></label>
+</div>
+<div class="controls">
+  <label>Open so the first mark spans <input id="span" type="number" value="80" min="1" step="any" style="width:5.5rem"> mm</label>
+  <button id="open">Open the sector</button>
+</div>
+<p class="hint" id="msg"></p>
+
+<div class="stage"><svg id="sc" viewBox="0 0 720 600" role="img" aria-label="Sector with two hinged arms"></svg></div>
+
+<div class="readout">
+  <div><span>Opening</span><b id="rAng"></b></div>
+  <div><span>Span at first mark</span><b id="r1"></b></div>
+  <div><span>Span at second mark</span><b id="r2"></b></div>
+  <div><span>Ratio of spans</span><b id="rRat"></b></div>
+</div>
+<p class="hint" id="explain"></p>
+
+<div id="walk"></div>
+
+<section class="notes">
+  <h2>Using it with dividers</h2>
+  <p>Say you want three fifths of a length. Open your dividers to the length, then open the sector until the dividers just reach from 100 on one arm to 100 on the other. Now the span from 60 to 60 is exactly three fifths of it. No arithmetic is needed, only the geometry of the opening.</p>
+  <h2>The line of planes</h2>
+  <p>Its marks are spaced by square roots. Set a span at one mark and read another, and the two spans are the sides of squares whose areas stand in the ratio of the marks. That lets you scale a drawing so its area doubles, or find the side of a square equal to two others combined.</p>
+</section>
+</div>
+
+<script src="walkthrough.js"></script>
+<script>
+const NS='http://www.w3.org/2000/svg', svg=document.getElementById('sc');
+const el=(t,a,p=svg)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
+const $=id=>document.getElementById(id);
+const HX=360, HY=560, AL=500, GL=460, PXMM=2, OFF=3*Math.PI/180;
+const deg=Math.PI/180;
+let phi=18*deg;
+
+const dist={ar:n=>n/200*GL, pl:n=>Math.sqrt(n/50)*GL};
+const maxN={ar:200, pl:50};
+const lineAngle=(which,side)=>side*(phi+(which==='ar'?-OFF:OFF));
+const at=(ang,r)=>({x:HX+Math.sin(ang)*r,y:HY-Math.cos(ang)*r});
+
+function draw(){
+  svg.replaceChildren();
+  for(const side of [-1,1]){
+    const a=side*phi, w=26, p1=at(a,0), p2=at(a,AL), nx=Math.cos(a)*w, ny=Math.sin(a)*w;
+    el('path',{d:`M${p1.x-nx} ${p1.y-ny}L${p2.x-nx} ${p2.y-ny}L${p2.x+nx} ${p2.y+ny}L${p1.x+nx} ${p1.y+ny}Z`,class:'arm'});
+    for(const which of ['ar','pl']){
+      const ang=lineAngle(which,side), e=at(ang,GL);
+      el('line',{x1:HX,y1:HY,x2:e.x,y2:e.y,class:which==='ar'?'line-ar':'line-pl'});
+      let d='';
+      const step=which==='ar'?5:1;
+      const perp={x:Math.cos(ang),y:Math.sin(ang)}, out=(which==='ar'?-1:1)*side;
+      for(let n=step;n<=maxN[which];n+=step){
+        const p=at(ang,dist[which](n)), big=which==='ar'?n%20===0:n%5===0, h=big?7:3.5;
+        d+=`M${p.x.toFixed(1)} ${p.y.toFixed(1)}L${(p.x+perp.x*h*out).toFixed(1)} ${(p.y+perp.y*h*out).toFixed(1)}`;
+        if(big&&dist[which](n)>60) el('text',{x:p.x+perp.x*15*out,y:p.y+perp.y*15*out+3,'text-anchor':'middle',class:'small'+(which==='pl'?' lab-pl':'')}).textContent=n;
+      }
+      el('path',{d,class:which==='ar'?'tick':'tick line-pl'});
+    }
+  }
+  const which=$('line').value;
+  const n=Math.min(Math.max(+$('n').value||1,1),maxN[which]), m=Math.min(Math.max(+$('m').value||1,1),maxN[which]);
+  const spans=[];
+  for(const [v,cls,pc] of [[m,'span2','pt2'],[n,'span1','pt1']]){
+    const r=dist[which](v), L=at(lineAngle(which,-1),r), R=at(lineAngle(which,1),r);
+    el('line',{x1:L.x,y1:L.y,x2:R.x,y2:R.y,class:cls});
+    el('circle',{cx:L.x,cy:L.y,r:4,class:pc}); el('circle',{cx:R.x,cy:R.y,r:4,class:pc});
+    spans.push(Math.hypot(R.x-L.x,R.y-L.y)/PXMM);
+  }
+  el('circle',{cx:HX,cy:HY,r:13,class:'pivot'});
+  const [s2,s1]=spans;
+  $('rAng').textContent=`${(phi*2/deg).toFixed(1)}°`;
+  $('r1').textContent=`${s1.toFixed(1)} mm`;
+  $('r2').textContent=`${s2.toFixed(1)} mm`;
+  $('rRat').textContent=(s2/s1).toFixed(4);
+  $('explain').textContent=which==='ar'
+    ? `On the arithmetic line, spans scale like the marks: ${m} ÷ ${n} = ${(m/n).toFixed(4)}.`
+    : `On the line of planes, spans scale like square roots: √(${m} ÷ ${n}) = ${Math.sqrt(m/n).toFixed(4)}. Squares built on these spans have areas in the ratio ${m} : ${n}.`;
+}
+
+const pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())};
+let drag=false;
+function setFrom(p){phi=Math.min(60*deg,Math.max(4*deg,Math.abs(Math.atan2(p.x-HX,HY-p.y))));draw()}
+svg.addEventListener('pointerdown',e=>{drag=true;svg.setPointerCapture(e.pointerId);setFrom(pt(e))});
+svg.addEventListener('pointermove',e=>{if(drag)setFrom(pt(e))});
+svg.addEventListener('pointerup',()=>drag=false); svg.addEventListener('pointercancel',()=>drag=false);
+
+$('open').onclick=()=>{
+  const which=$('line').value, n=+$('n').value, mm=+$('span').value;
+  const r=dist[which](Math.min(Math.max(n,1),maxN[which])), s=mm*PXMM/(2*r);
+  if(!(s>0)||s>=1){$('msg').textContent='That span is too wide for this mark. Try a larger mark or a shorter span.';return}
+  const alpha=Math.asin(s), p=alpha-(which==='ar'?-OFF:OFF);
+  if(p<4*deg||p>60*deg){$('msg').textContent='The sector cannot open that far for this mark. Try a different mark.';return}
+  $('msg').textContent=''; phi=p; draw();
+};
+['line','n','m'].forEach(id=>$(id).addEventListener('input',draw));
+draw();
+const setS=(o,open)=>{for(const k in o)$(k).value=o[k]; if(open)$('open').click(); else {$('msg').textContent='';draw()}};
+walkthrough({
+  mount:'#walk',
+  title:'Marking a lunch stop on a road map',
+  scenario:'Your 58-mile drive measures 80 mm along the route on a paper road map. You plan to stop for lunch 35 miles in. Where does that fall on the map? Afterward, use the line of planes to size a garden bed with twice the area.',
+  steps:[
+    {text:'<p>This is a length problem, so use the arithmetic line. Set the first mark to <b>58</b> for the whole trip and the second mark to <b>35</b> for the lunch stop.</p>', apply:()=>setS({line:'ar',n:58,m:35,span:80},false)},
+    {text:'<p>Open the sector until the span between the 58 marks equals the trip’s map length, <b>80 mm</b>. With real dividers you would open them to 80 mm on the map, then open the sector until the divider points rest on the two 58 marks.</p>', apply:()=>setS({line:'ar',n:58,m:35,span:80},true)},
+    {text:'<p>Without changing the opening, measure the span between the 35 marks: <b>48.3 mm</b>. Measure 48.3 mm along the route from home and mark your lunch stop. Check: 80 × 35 ÷ 58 = 48.3.</p>', apply:()=>setS({line:'ar',n:58,m:35,span:80},true)},
+    {text:'<p>Now an area problem. Your square garden bed is 4 ft on a side, and you want one with twice the area. Switch to the line of planes. Let 10 mm stand for 1 ft, and open the sector so mark <b>10</b> spans <b>40 mm</b>, the 4 ft side.</p>', apply:()=>setS({line:'pl',n:10,m:20,span:40},true)},
+    {text:'<p>Read the span at mark <b>20</b>, double 10: <b>56.6 mm</b>. The new bed should be about 5.66 ft, or 5 ft 8 in, on a side. Doubling a square’s area does not double its sides. It multiplies them by √2.</p>', apply:()=>setS({line:'pl',n:10,m:20,span:40},true)}
+  ]
+});
+</script>
+</body>
+</html>

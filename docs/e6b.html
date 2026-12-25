@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>E6B flight computer · Analog instruments</title>
+<link rel="stylesheet" href="instruments.css">
+<style>
+.outer{fill:var(--paper);stroke:var(--ink);stroke-width:2}
+.inner{fill:var(--wood);stroke:var(--wood-edge);stroke-width:2}
+.hub{fill:var(--brass);stroke:var(--ink)}
+.idx{fill:var(--red)}
+.idx-lab{fill:var(--red);font-size:13px;font-weight:500}
+.knob{fill:var(--paper);stroke:var(--red);stroke-width:2.5}
+.stage svg{max-width:640px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a href="index.html">Analog instruments</a><span>Calculating</span></header>
+<h1>E6B flight computer</h1>
+<p class="lede">A circular slide rule, still issued to student pilots. Drag the inner disc to turn it. Drag on the outer ring to move the red hairline. Each revolution is one decade, so 10 stands for 1, 10, 100 or 1,000 as the problem needs.</p>
+
+<div class="controls">
+  <label>Ground speed <input id="spd" type="number" value="120" min="1" step="any" style="width:6rem"></label>
+  <label>Distance <input id="dst" type="number" value="45" min="1" step="any" style="width:6rem"></label>
+  <button id="solve">Set up the problem</button>
+</div>
+<p class="hint" id="msg">The 60 index on the inner disc stands for one hour. Put it under your speed, then read time under any distance.</p>
+
+<div class="stage"><svg id="cf" viewBox="0 0 640 640" role="img" aria-label="Circular slide rule"></svg></div>
+
+<div class="readout">
+  <div><span>Outer scale at the hairline</span><b id="rO"></b></div>
+  <div><span>Inner scale at the hairline</span><b id="rI"></b></div>
+  <div><span>Outer value over the 60 index</span><b id="r60"></b></div>
+  <div><span>Outer ÷ inner, everywhere</span><b id="rRat"></b></div>
+</div>
+
+<div id="walk"></div>
+
+<section class="notes">
+  <h2>Why a circle</h2>
+  <p>A straight slide rule runs out of scale at the ends, and you have to switch indexes. A circular scale wraps around, so any setting can be read all the way around the disc. Pilots like it for one-handed use in a cockpit.</p>
+  <h2>Every pair is the same ratio</h2>
+  <p>Once the disc is set, every outer number divided by the inner number beside it gives the same value. Put the 60 index under 120 knots, and every pair around the dial reads distance over minutes at that speed: 45 miles over 22.5 minutes, 30 over 15, 200 over 100. The same setting converts fuel burn, climb rates and units.</p>
+</section>
+</div>
+
+<script src="walkthrough.js"></script>
+<script>
+const NS='http://www.w3.org/2000/svg', svg=document.getElementById('cf');
+const el=(t,a,p=svg)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
+const $=id=>document.getElementById(id);
+const C=320, RIN=226, rad=Math.PI/180;
+const mod=(a,n)=>((a%n)+n)%n;
+const theta=v=>Math.log10(v/10)*360;
+const valueAt=a=>10*10**(mod(a,360)/360);
+const sig=v=>String(+v.toPrecision(4));
+const P=(a,r)=>({x:C+Math.sin(a*rad)*r,y:C-Math.cos(a*rad)*r});
+
+function tickList(){
+  const out=[], push=(a,b,s)=>{const n=Math.round((b-a)/s);for(let j=0;j<n;j++)out.push(+(a+j*s).toFixed(3))};
+  push(10,20,.2); push(20,50,.5); push(50,100,1); return out;
+}
+const isInt=x=>Math.abs(x-Math.round(x))<1e-9;
+function level(v){if(v<50) return isInt(v)?3:(v<20&&isInt(v*2))?2:1; return v%5===0?3:2}
+function labelled(v){return (v<=20&&isInt(v))||(v>20&&v<=30&&v%2===0)||(v>30&&v%5===0)}
+const TH={3:16,2:10,1:6};
+
+function ring(parent,r,dir){
+  let d='';
+  for(const v of tickList()){
+    const a=theta(v), h=TH[level(v)], p1=P(a,r), p2=P(a,r+dir*h);
+    d+=`M${p1.x.toFixed(1)} ${p1.y.toFixed(1)}L${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+    if(level(v)===3&&labelled(v)){const q=P(a,r+dir*(h+12));el('text',{x:q.x,y:q.y+4,'text-anchor':'middle',class:'lab'},parent).textContent=v}
+  }
+  el('path',{d,class:'tick'},parent);
+}
+
+el('circle',{cx:C,cy:C,r:310,class:'outer'});
+ring(svg,RIN+2,1);
+const disc=el('g',{});
+el('circle',{cx:C,cy:C,r:RIN,class:'inner'},disc);
+ring(disc,RIN-2,-1);
+for(const [v,label] of [[60,'60 · hour'],[36,'36 · sec']]){
+  const a=theta(v), tip=P(a,RIN-2), l=P(a-2.2,RIN-22), r=P(a+2.2,RIN-22), q=P(a,RIN-62);
+  el('path',{d:`M${tip.x} ${tip.y}L${l.x} ${l.y}L${r.x} ${r.y}Z`,class:'idx'},disc);
+  el('text',{x:q.x,y:q.y+4,'text-anchor':'middle',class:'idx-lab'},disc).textContent=label;
+}
+el('circle',{cx:C,cy:C,r:16,class:'hub'});
+const hairG=el('g',{});
+el('line',{x1:C,y1:C,x2:C,y2:C-306,class:'hair'},hairG);
+el('circle',{cx:C,cy:C-292,r:9,class:'knob'},hairG);
+
+let rot=0, hair=theta(45), drag=null;
+function upd(){
+  disc.setAttribute('transform',`rotate(${rot.toFixed(3)} ${C} ${C})`);
+  hairG.setAttribute('transform',`rotate(${hair.toFixed(3)} ${C} ${C})`);
+  const o=valueAt(hair), i=valueAt(hair-rot);
+  $('rO').textContent=sig(o); $('rI').textContent=sig(i);
+  $('r60').textContent=sig(valueAt(theta(60)+rot));
+  $('rRat').textContent=sig(valueAt(rot)/10);
+}
+const pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())};
+const ang=p=>Math.atan2(p.x-C,C-p.y)/rad;
+svg.addEventListener('pointerdown',e=>{
+  const p=pt(e), r=Math.hypot(p.x-C,p.y-C);
+  if(r>RIN){drag={m:'hair'};hair=ang(p)}
+  else drag={m:'disc',start:ang(p),rot0:rot};
+  svg.setPointerCapture(e.pointerId); upd();
+});
+svg.addEventListener('pointermove',e=>{
+  if(!drag)return; const p=pt(e);
+  if(drag.m==='hair') hair=ang(p); else rot=drag.rot0+(ang(p)-drag.start);
+  upd();
+});
+const end=()=>{drag=null}; svg.addEventListener('pointerup',end); svg.addEventListener('pointercancel',end);
+
+$('solve').onclick=()=>{
+  const s=+$('spd').value, d=+$('dst').value;
+  if(!(s>0&&d>0)){$('msg').textContent='Enter a speed and a distance greater than zero.';return}
+  rot=mod(Math.log10(s)*360,360)-theta(60);
+  hair=mod(Math.log10(d)*360,360);
+  const mins=d/s*60;
+  $('msg').textContent=`The 60 index sits under ${sig(s)} on the outer scale. The hairline is over ${sig(d)}, and the inner scale reads the time: ${sig(mins)} minutes (${Math.floor(mins/60)} h ${sig(mins%60)} min). You place the decimal point, as on any slide rule.`;
+  upd();
+};
+upd();
+const ANG=v=>mod(Math.log10(v)*360,360);
+const setE=(r,h)=>{rot=r;hair=h;upd()};
+walkthrough({
+  mount:'#walk',
+  title:'Taos to Albuquerque at 58 mph',
+  scenario:'It is about 135 miles from Taos to Albuquerque, and you are cruising at 58 mph. How long will the drive take, and how much gas will you use at 32 miles per gallon?',
+  steps:[
+    {text:'<p>Turn the inner disc until its red 60 index, the hour mark, sits under <b>58</b> on the outer scale. The disc now says “58 miles in 60 minutes.”</p>', apply:()=>setE(ANG(58)-theta(60),ANG(58))},
+    {text:'<p>Every pair of numbers around the dial now shares that ratio: outer is miles, inner is minutes. Move the hairline to 135 miles on the outer scale. It is printed as 13.5, halfway between 13 and 14, since 10 can stand for 100.</p>', apply:()=>setE(ANG(58)-theta(60),ANG(135))},
+    {text:'<p>Read the inner scale under the hairline: about <b>14</b>. At nearly a mile a minute, 135 miles takes a bit over 2 hours, so 14 means <b>140 minutes, or 2 hours 20 minutes</b>.</p>', apply:()=>setE(ANG(58)-theta(60),ANG(135))},
+    {text:'<p>Now fuel. Turn the disc so the inner 10 sits under <b>32</b> on the outer scale, meaning 32 miles for every 1 gallon. The 10 stands for 1 here.</p>', apply:()=>setE(ANG(32),ANG(135))},
+    {text:'<p>The hairline is still on 135 miles. The inner scale reads about <b>42</b>, printed just past 40. Since 135 ÷ 32 is a bit over 4, that 42 stands for 4.2: the trip takes about <b>4.2 gallons</b>. One setting of the disc answers every distance at that fuel economy.</p>', apply:()=>setE(ANG(32),ANG(135))}
+  ]
+});
+</script>
+</body>
+</html>

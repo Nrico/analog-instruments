@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Planimeter · Analog instruments</title>
+<link rel="stylesheet" href="instruments.css">
+<style>
+.grid{stroke:var(--rule);stroke-width:1}
+.shape{fill:var(--brass-tint);stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round}
+.trail{fill:none;stroke:var(--red);stroke-width:2;stroke-linejoin:round}
+.arm{stroke:var(--brass);stroke-width:7;stroke-linecap:round}
+.wheel{stroke:var(--ink);stroke-width:6;stroke-linecap:round}
+.pole{fill:var(--ink);cursor:move}
+.joint{fill:var(--paper);stroke:var(--brass);stroke-width:3}
+.tracer{fill:none;stroke:var(--red);stroke-width:2.5}
+.stage svg{cursor:crosshair}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a href="index.html">Analog instruments</a><span>Calculating</span></header>
+<h1>Planimeter</h1>
+<p class="lede">Draw a closed outline anywhere on the grid, and the planimeter traces it. The small wheel only rolls when the arm moves sideways, and by the time the tracer returns to its start, the distance it has rolled times the arm’s length equals the area inside. Drag the black pole weight to reposition it.</p>
+
+<div class="controls">
+  <button data-shape="circle">Circle</button>
+  <button data-shape="square">Square</button>
+  <button data-shape="triangle">Triangle</button>
+  <button id="again">Trace again</button>
+  <button id="clear">Clear</button>
+</div>
+<p class="hint" id="msg">One grid square is 1 cm².</p>
+
+<div class="stage"><svg id="pm" class="wide" viewBox="0 0 800 560" role="img" aria-label="Polar planimeter on a grid"></svg></div>
+
+<div class="readout">
+  <div><span>Wheel has rolled</span><b id="rRoll">0.00 cm</b></div>
+  <div><span>Planimeter reading</span><b id="rArea">0.00 cm²</b></div>
+  <div><span>True area of the outline</span><b id="rTrue">—</b></div>
+</div>
+
+<div id="walk"></div>
+
+<section class="notes">
+  <h2>How a wheel measures area</h2>
+  <p>The tracer arm is a fixed length, and the wheel sits on it with its axle along the arm. Slide the arm lengthwise and the wheel skids without turning. Swing it sideways and the wheel rolls. As the tracer goes around, sideways motion that sweeps area outward and back inward adds and subtracts, and what remains is proportional to the area enclosed. This is Green’s theorem, built in brass by Jakob Amsler in 1854.</p>
+  <p>Surveyors, engineers and doctors used planimeters to measure land on maps, cross-sections of rivers and the area under a pressure curve. The pole can sit anywhere outside the outline, as long as the arms can reach every point.</p>
+</section>
+</div>
+
+<script src="walkthrough.js"></script>
+<script>
+const NS='http://www.w3.org/2000/svg', svg=document.getElementById('pm');
+const el=(t,a,p=svg)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
+const $=id=>document.getElementById(id);
+const A=230, B=230, CM=40, WHEEL=.3;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const gridG=el('g',{});
+let gd='';
+for(let x=0;x<=800;x+=CM) gd+=`M${x} 0V560`;
+for(let y=0;y<=560;y+=CM) gd+=`M0 ${y}H800`;
+el('path',{d:gd,class:'grid'},gridG);
+const shapeEl=el('path',{class:'shape'}), trailEl=el('path',{class:'trail'});
+const poleArm=el('line',{class:'arm'}), tracerArm=el('line',{class:'arm'}), wheelEl=el('line',{class:'wheel'});
+const jointEl=el('circle',{r:7,class:'joint'}), tracerEl=el('circle',{r:9,class:'tracer'});
+const poleEl=el('circle',{r:13,class:'pole'});
+
+let pole={x:220,y:470}, path=[], drawing=null, anim=null, dragPole=false;
+
+function joint(T,prev){
+  const dx=T.x-pole.x, dy=T.y-pole.y, d=Math.hypot(dx,dy);
+  if(d>A+B-1||d<Math.abs(A-B)+1) return null;
+  const along=(A*A-B*B+d*d)/(2*d), h=Math.sqrt(Math.max(0,A*A-along*along));
+  const bx=pole.x+along*dx/d, by=pole.y+along*dy/d, px=-dy/d, py=dx/d;
+  const j1={x:bx+h*px,y:by+h*py}, j2={x:bx-h*px,y:by-h*py};
+  if(!prev) return j1;
+  return Math.hypot(j1.x-prev.x,j1.y-prev.y)<=Math.hypot(j2.x-prev.x,j2.y-prev.y)?j1:j2;
+}
+function showLinkage(T,J){
+  poleEl.setAttribute('cx',pole.x); poleEl.setAttribute('cy',pole.y);
+  if(!T||!J){for(const e of [poleArm,tracerArm,wheelEl,jointEl,tracerEl]) e.style.display='none';return}
+  for(const e of [poleArm,tracerArm,wheelEl,jointEl,tracerEl]) e.style.display='';
+  poleArm.setAttribute('x1',pole.x);poleArm.setAttribute('y1',pole.y);poleArm.setAttribute('x2',J.x);poleArm.setAttribute('y2',J.y);
+  tracerArm.setAttribute('x1',J.x);tracerArm.setAttribute('y1',J.y);tracerArm.setAttribute('x2',T.x);tracerArm.setAttribute('y2',T.y);
+  const ux=(T.x-J.x)/B, uy=(T.y-J.y)/B, W={x:J.x+WHEEL*B*ux,y:J.y+WHEEL*B*uy};
+  wheelEl.setAttribute('x1',W.x-uy*10);wheelEl.setAttribute('y1',W.y+ux*10);wheelEl.setAttribute('x2',W.x+uy*10);wheelEl.setAttribute('y2',W.y-ux*10);
+  jointEl.setAttribute('cx',J.x);jointEl.setAttribute('cy',J.y);tracerEl.setAttribute('cx',T.x);tracerEl.setAttribute('cy',T.y);
+}
+const toD=pts=>pts.length?'M'+pts.map(p=>`${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L'):'';
+function shoelace(pts){let s=0;for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];s+=a.x*b.y-b.x*a.y}return Math.abs(s)/2}
+function resample(pts){
+  const out=[], loop=[...pts,pts[0]];
+  for(let i=0;i<loop.length-1;i++){
+    const a=loop[i],b=loop[i+1],n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/2));
+    for(let k=0;k<n;k++) out.push({x:a.x+(b.x-a.x)*k/n,y:a.y+(b.y-a.y)*k/n});
+  }
+  out.push({...pts[0]}); return out;
+}
+function setReadout(roll){
+  $('rRoll').textContent=`${(Math.abs(roll)/CM).toFixed(2)} cm`;
+  $('rArea').textContent=`${(Math.abs(roll)*B/(CM*CM)).toFixed(2)} cm²`;
+}
+
+function trace(){
+  if(anim) cancelAnimationFrame(anim);
+  if(path.length<3) return;
+  const pts=resample(path);
+  let J=null; const Js=[];
+  for(const T of pts){J=joint(T,J); if(!J){$('msg').textContent='Part of the outline is out of the arms’ reach. Drag the pole closer and trace again.';showLinkage(null);return} Js.push(J)}
+  $('msg').textContent='Tracing. One grid square is 1 cm².';
+  $('rTrue').textContent=`${(shoelace(path)/(CM*CM)).toFixed(2)} cm²`;
+  let i=0, roll=0, prevW=null;
+  const wheelPt=k=>{const T=pts[k],Jk=Js[k];return {x:Jk.x+WHEEL*(T.x-Jk.x),y:Jk.y+WHEEL*(T.y-Jk.y)}};
+  const advance=k=>{
+    const T=pts[k],Jk=Js[k],W=wheelPt(k);
+    if(prevW){const nx=-(T.y-Jk.y)/B, ny=(T.x-Jk.x)/B; roll+=(W.x-prevW.x)*nx+(W.y-prevW.y)*ny}
+    prevW=W;
+  };
+  function frame(){
+    const stop=reduce?pts.length:Math.min(pts.length,i+5);
+    for(;i<stop;i++) advance(i);
+    const k=i-1;
+    trailEl.setAttribute('d',toD(pts.slice(0,i)));
+    showLinkage(pts[k],Js[k]); setReadout(roll);
+    if(i<pts.length) anim=requestAnimationFrame(frame);
+    else {anim=null;$('msg').textContent='Done. Compare the planimeter reading with the true area. One grid square is 1 cm².'}
+  }
+  frame();
+}
+
+function load(pts){path=pts;shapeEl.setAttribute('d',toD(path)+'Z');trailEl.setAttribute('d','');trace()}
+const shapes={
+  circle:()=>Array.from({length:120},(_,k)=>({x:460+110*Math.cos(k/120*2*Math.PI),y:300+110*Math.sin(k/120*2*Math.PI)})),
+  square:()=>[{x:380,y:200},{x:560,y:200},{x:560,y:380},{x:380,y:380}],
+  triangle:()=>[{x:480,y:140},{x:620,y:400},{x:340,y:400}]
+};
+document.querySelectorAll('[data-shape]').forEach(b=>b.addEventListener('click',()=>load(shapes[b.dataset.shape]())));
+$('again').onclick=trace;
+$('clear').onclick=()=>{if(anim)cancelAnimationFrame(anim);path=[];shapeEl.setAttribute('d','');trailEl.setAttribute('d','');showLinkage(null);setReadout(0);$('rTrue').textContent='—';$('msg').textContent='Draw a closed outline on the grid. One grid square is 1 cm².'};
+
+const pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())};
+svg.addEventListener('pointerdown',e=>{
+  const p=pt(e); svg.setPointerCapture(e.pointerId);
+  if(anim){cancelAnimationFrame(anim);anim=null}
+  if(Math.hypot(p.x-pole.x,p.y-pole.y)<20){dragPole=true;return}
+  drawing=[p]; shapeEl.setAttribute('d',''); trailEl.setAttribute('d',''); showLinkage(null);
+});
+svg.addEventListener('pointermove',e=>{
+  const p=pt(e);
+  if(dragPole){pole={x:Math.max(10,Math.min(790,p.x)),y:Math.max(10,Math.min(550,p.y))};showLinkage(null);return}
+  if(!drawing) return;
+  const last=drawing[drawing.length-1];
+  if(Math.hypot(p.x-last.x,p.y-last.y)>3){drawing.push(p);shapeEl.setAttribute('d',toD(drawing))}
+});
+const end=()=>{
+  if(dragPole){dragPole=false;if(path.length)$('msg').textContent='Pole moved. Choose Trace again to measure from the new position.';return}
+  if(!drawing) return;
+  const pts=drawing; drawing=null;
+  if(pts.length<10||shoelace(pts)<200){$('msg').textContent='Draw a larger closed outline. One grid square is 1 cm².';shapeEl.setAttribute('d',toD(path)+(path.length?'Z':''));return}
+  load(pts);
+};
+svg.addEventListener('pointerup',end); svg.addEventListener('pointercancel',end);
+
+showLinkage(null);
+load(shapes.circle());
+function showShape(pts){
+  if(anim){cancelAnimationFrame(anim);anim=null}
+  path=pts; shapeEl.setAttribute('d',toD(path)+'Z'); trailEl.setAttribute('d','');
+  setReadout(0); $('rTrue').textContent='—';
+  showLinkage(path[0],joint(path[0],null));
+  $('msg').textContent='One grid square is 1 cm².';
+}
+walkthrough({
+  mount:'#walk',
+  title:'How much grass seed for the lawn',
+  scenario:'A plot plan of your backyard is drawn at 1 cm = 10 ft. The lawn is the square outline. Bags of grass seed list coverage in square feet, so you need the lawn’s area in square feet.',
+  steps:[
+    {text:'<p>Here is the lawn outline. Each grid square is 1 cm × 1 cm, which at this scale stands for 10 ft × 10 ft, or <b>100 sq ft</b>. The pole sits outside the outline, where the arms can reach every corner, and the tracer starts on a corner.</p>', apply:()=>showShape(shapes.square())},
+    {text:'<p>Trace once around the outline and back to the starting corner. Watch the black wheel on the tracer arm: it rolls when the arm swings sideways and skids when the arm slides lengthwise.</p>', apply:()=>{showShape(shapes.square());trace()}},
+    {text:'<p>When the tracer is back at its start, read the planimeter: about <b>20.2 cm²</b>, which is the wheel’s roll times the arm length. The true area of the outline is 20.25 cm², so the instrument is accurate to a fraction of a percent.</p>'},
+    {text:'<p>Convert to the real yard: 20.25 cm² × 100 sq ft per cm² = <b>2,025 sq ft</b>. A bag rated for 1,000 sq ft won’t cover it. You need a little more than two bags.</p>'}
+  ]
+});
+</script>
+</body>
+</html>

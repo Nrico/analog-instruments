@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Abacus · Analog instruments</title>
+<link rel="stylesheet" href="instruments.css">
+<style>
+.frame{fill:none;stroke:var(--ink);stroke-width:10}
+.beam{fill:var(--ink)}
+.rod{stroke:var(--ink-soft);stroke-width:3}
+.bead{fill:var(--bead);stroke:var(--bead-hi);stroke-width:1.5;stroke-linejoin:round;cursor:pointer;transition:transform .14s ease-out}
+.bead:hover{fill:var(--bead-hi)}
+.still .bead{transition:none}
+.dot{fill:var(--paper)}
+.digit{font-size:20px;fill:var(--ink-soft)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a href="index.html">Analog instruments</a><span>Calculating</span></header>
+<h1>Abacus</h1>
+<p class="lede">A Japanese soroban. Each rod holds one digit: the upper bead is worth five and each lower bead is worth one. A bead counts when it touches the beam. Click a bead to move it.</p>
+
+<div class="stage"><svg id="ab" class="wide still" viewBox="0 0 860 445" role="group" aria-label="Soroban abacus with thirteen rods"></svg></div>
+
+<div class="controls">
+  <label>Set a number <input id="num" inputmode="numeric" autocomplete="off" style="width:12rem"></label>
+  <button id="clear">Clear</button>
+</div>
+<div class="readout"><div><span>Value on the abacus</span><b id="val">0</b></div></div>
+
+<div id="walk"></div>
+
+<section class="notes">
+  <h2>Reading it</h2>
+  <p>The rightmost rod is the ones place, and each rod to the left is worth ten times more. The white dots on the beam mark every third rod, so you can find thousands and millions at a glance.</p>
+  <h2>Adding the way an abacist does</h2>
+  <p>Work left to right. To add 7 to a rod showing 6, there is no room for seven more ones, so you add 10 on the rod to the left and take away 3 here. These complements (7 and 3 make 10, 4 and 1 make 5) become reflexes, which is why a trained soroban user can outpace a calculator on addition.</p>
+</section>
+</div>
+
+<script src="walkthrough.js"></script>
+<script>
+const NS='http://www.w3.org/2000/svg', svg=document.getElementById('ab');
+const N=13, W=52, H=34, X=i=>58+i*62;
+const rods=Array.from({length:N},()=>({h:0,e:0}));
+const el=(t,a,p=svg)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
+const beadPath=`M${-W/2} 0 L${-W/2+11} ${-H/2} L${W/2-11} ${-H/2} L${W/2} 0 L${W/2-11} ${H/2} L${-W/2+11} ${H/2} Z`;
+
+el('rect',{x:15,y:15,width:830,height:390,rx:6,class:'frame'});
+for(let i=0;i<N;i++) el('line',{x1:X(i),x2:X(i),y1:20,y2:400,class:'rod'});
+el('rect',{x:20,y:118,width:820,height:12,class:'beam'});
+for(let i=0;i<N;i++) if((N-1-i)%3===0) el('circle',{cx:X(i),cy:124,r:3,class:'dot'});
+
+const beads=[], digits=[];
+for(let i=0;i<N;i++){
+  const hb=el('path',{d:beadPath,class:'bead',tabindex:0,role:'button'});
+  hb.addEventListener('click',()=>{rods[i].h^=1;render()});
+  const eb=[];
+  for(let k=0;k<4;k++){
+    const b=el('path',{d:beadPath,class:'bead',tabindex:0,role:'button'});
+    b.addEventListener('click',()=>{const r=rods[i];r.e=(k<r.e)?k:k+1;render()});
+    eb.push(b);
+  }
+  beads.push({hb,eb});
+  digits.push(el('text',{x:X(i),y:432,'text-anchor':'middle',class:'digit'}));
+}
+svg.addEventListener('keydown',e=>{
+  if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('bead')){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click'))}
+});
+
+const val=document.getElementById('val'), num=document.getElementById('num');
+function render(){
+  let v=0;
+  rods.forEach((r,i)=>{
+    const {hb,eb}=beads[i];
+    hb.style.transform=`translate(${X(i)}px,${r.h?101:39}px)`;
+    hb.setAttribute('aria-label',`Rod ${i+1}, five bead, ${r.h?'counting':'not counting'}`);
+    eb.forEach((b,k)=>{
+      const y=k<r.e?147+k*35:383-(3-k)*35;
+      b.style.transform=`translate(${X(i)}px,${y}px)`;
+      b.setAttribute('aria-label',`Rod ${i+1}, one bead ${k+1}, ${k<r.e?'counting':'not counting'}`);
+    });
+    const d=r.h*5+r.e; digits[i].textContent=d; v=v*10+d;
+  });
+  val.textContent=v.toLocaleString();
+  if(document.activeElement!==num) num.value=v?v:'';
+}
+function setNum(v){
+  const s=String(v).replace(/\D/g,'').slice(-N).padStart(N,'0');
+  [...s].forEach((c,i)=>{const d=+c;rods[i].h=d>=5?1:0;rods[i].e=d%5});
+  render();
+}
+num.addEventListener('input',()=>setNum(num.value));
+document.getElementById('clear').onclick=()=>{rods.forEach(r=>{r.h=0;r.e=0});num.value='';render()};
+render();
+requestAnimationFrame(()=>requestAnimationFrame(()=>svg.classList.remove('still')));
+walkthrough({
+  mount:'#walk',
+  title:'Totaling a grocery receipt',
+  scenario:'Your receipt lists three items: $23.47, $8.95 and $12.60. Add them the way a shopkeeper with a soroban would. Work in cents, so every rod holds a whole digit: the rightmost rod is pennies, then dimes, then dollars, then tens of dollars.',
+  steps:[
+    {text:'<p>Set the first item, $23.47. In cents that is <b>2,347</b>: 2 on the tens-of-dollars rod, 3 on dollars, 4 on dimes and 7 on pennies. The 7 is the five bead plus two one beads.</p>', apply:()=>setNum(2347)},
+    {text:'<p>Add the second item, $8.95, starting from the left with the 8 dollars. The dollars rod shows 3, and there is no room for 8 more. So add 10 instead (one bead on the tens-of-dollars rod, 2 becomes 3) and take back the extra 2 (dollars rod, 3 becomes 1). The abacus reads <b>3,147</b>.</p>', apply:()=>setNum(3147)},
+    {text:'<p>Next, the 9 dimes. The dimes rod shows 4, with no room for 9. Add a dollar (1 becomes 2) and take back 1 dime (4 becomes 3). The abacus reads <b>3,237</b>.</p>', apply:()=>setNum(3237)},
+    {text:'<p>Then the 5 pennies. The pennies rod shows 7. Add a dime (3 becomes 4) and take away 5 pennies by lifting the five bead off the beam (7 becomes 2). Running total: <b>3,242</b>, or $32.42.</p>', apply:()=>setNum(3242)},
+    {text:'<p>Add the third item, $12.60. Put 1 on tens of dollars (3 becomes 4) and 2 on dollars (2 becomes 4). For the 6 dimes, the dimes rod shows 4, and 4 + 6 makes exactly 10: add a dollar (4 becomes 5) and clear the dimes rod. The abacus reads <b>4,502</b>.</p>', apply:()=>setNum(4502)},
+    {text:'<p>Read the total from left to right: 4,502 cents, which is <b>$45.02</b>. Check: 23.47 + 8.95 + 12.60 = 45.02. Notice that you never wrote a carry down. The rod to the left absorbed it as you went.</p>', apply:()=>setNum(4502)}
+  ]
+});
+</script>
+</body>
+</html>

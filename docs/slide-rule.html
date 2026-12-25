@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Slide rule · Analog instruments</title>
+<link rel="stylesheet" href="instruments.css">
+<style>
+.slide{cursor:ew-resize}
+.cursor{cursor:ew-resize}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a href="index.html">Analog instruments</a><span>Calculating</span></header>
+<h1>Slide rule</h1>
+<p class="lede">Drag the middle strip (the slide) left and right. Drag the glass cursor, or click anywhere off the slide, to move the hairline. Every scale is logarithmic, so sliding one length along another adds logarithms, which multiplies numbers.</p>
+
+<div class="stage"><svg id="sr" class="wide" viewBox="0 0 1100 322" role="img" aria-label="Slide rule with A, B, CI, C, D and K scales"></svg></div>
+
+<div class="controls">
+  <label>Multiply <input id="ma" type="number" value="2.5" step="any" style="width:6.5rem"></label>
+  <label>by <input id="mb" type="number" value="3.2" step="any" style="width:6.5rem"></label>
+  <button id="setMul">Set up the rule</button>
+  <button id="reset">Close the rule</button>
+</div>
+<p class="hint" id="note"></p>
+
+<div class="readout">
+  <div><span>D at the hairline</span><b id="rD"></b></div>
+  <div><span>C</span><b id="rC"></b></div>
+  <div><span>CI, which is 1 ÷ C</span><b id="rCI"></b></div>
+  <div><span>A, which is D²</span><b id="rA"></b></div>
+  <div><span>B, which is C²</span><b id="rB"></b></div>
+  <div><span>K, which is D³</span><b id="rK"></b></div>
+  <div><span>Slide setting</span><b id="rS"></b></div>
+</div>
+
+<div id="walk"></div>
+
+<section class="notes">
+  <h2>How multiplication works here</h2>
+  <p>On the C and D scales, the distance from 1 to any number is proportional to its logarithm. Put the 1 of C over a on D, and you have added log a to everything on the slide. Then the hairline over b on C sits over log a + log b on D, which is log(a × b).</p>
+  <h2>The decimal point is yours</h2>
+  <p>A slide rule only gives you digits. 2.5 × 3.2 and 250 × 0.32 both read 8 on D. Engineers estimated the magnitude in their heads, which kept them honest about whether an answer made sense.</p>
+  <h2>The other scales</h2>
+  <p>A and B run through two cycles in the same length, so they show squares of D and C. K runs through three, showing cubes. CI is C running backward, in red, giving reciprocals and making division as easy as multiplication.</p>
+</section>
+</div>
+
+<script src="walkthrough.js"></script>
+<script>
+const NS='http://www.w3.org/2000/svg', svg=document.getElementById('sr');
+const L=1000, OX=50;
+const el=(t,a,p=svg)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
+const TH={3:20,2:14,1.6:10,1:6};
+const isInt=x=>Math.abs(x-Math.round(x))<1e-9;
+const lvl=m=>isInt(m)?3:isInt(m*2)?2:isInt(m*10)?1.6:1;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=v=>String(+v.toPrecision(6));
+const sig=v=>String(+v.toPrecision(4));
+const frac=x=>x-Math.floor(x);
+
+function ticks(dec){
+  const px=L/dec, s=px>=800?[.01,.02,.05]:px>=400?[.02,.05,.1]:[.05,.1,.2], out=[];
+  for(let d=0;d<dec;d++){
+    for(const [a,b,st] of [[1,2,s[0]],[2,5,s[1]],[5,10,s[2]]]){
+      const n=Math.round((b-a)/st);
+      for(let j=0;j<n;j++) out.push({m:+(a+j*st).toFixed(4),d});
+    }
+  }
+  out.push({m:1,d:dec});
+  return out.map(t=>({m:t.m,d:t.d,v:t.m*10**t.d,x:(t.d+Math.log10(t.m))/dec*L,l:lvl(t.m)}));
+}
+
+function scale(parent,{dec,base,dir,inv=false,red=false,only=null,name}){
+  const g=el('g',{},parent); let d='';
+  for(const t of ticks(dec)){
+    const x=OX+(inv?L-t.x:t.x), h=TH[t.l];
+    d+=`M${x.toFixed(2)} ${base}V${base+dir*h}`;
+    if(t.l===3&&(!only||only.includes(t.m)||t.d===dec)){
+      el('text',{x:x.toFixed(2),y:dir>0?base+h+12:base-h-4,'text-anchor':'middle',class:red?'lab lab-red':'lab'},g).textContent=fmt(t.v);
+    }
+  }
+  el('path',{d,class:red?'tick tick-red':'tick'},g);
+  el('text',{x:OX-30,y:base+dir*12+5,'text-anchor':'middle',class:'scale-letter'+(red?' lab-red':'')},g).textContent=name;
+}
+
+el('rect',{x:OX-45,y:18,width:L+90,height:82,rx:4,class:'wood'});
+el('rect',{x:OX-45,y:224,width:L+90,height:86,rx:4,class:'wood'});
+scale(svg,{dec:2,base:100,dir:-1,name:'A'});
+scale(svg,{dec:1,base:224,dir:1,name:'D'});
+scale(svg,{dec:3,base:268,dir:1,name:'K',only:[1,2,3,5,7]});
+
+const slideG=el('g',{class:'slide'});
+el('rect',{x:OX-45,y:102,width:L+90,height:120,rx:2,class:'wood'},slideG);
+scale(slideG,{dec:2,base:102,dir:1,name:'B'});
+scale(slideG,{dec:1,base:146,dir:1,inv:true,red:true,name:'CI'});
+scale(slideG,{dec:1,base:222,dir:-1,name:'C'});
+
+const curG=el('g',{class:'cursor'});
+el('rect',{x:-24,y:8,width:48,height:310,rx:4,class:'glass'},curG);
+el('line',{x1:0,x2:0,y1:8,y2:318,class:'hair'},curG);
+
+let off=0, cx=L*Math.log10(2), drag=null;
+const $=id=>document.getElementById(id);
+function upd(){
+  slideG.setAttribute('transform',`translate(${off.toFixed(2)} 0)`);
+  curG.setAttribute('transform',`translate(${(OX+cx).toFixed(2)} 0)`);
+  const rel=(cx-off)/L, on=rel>=-1e-9&&rel<=1+1e-9;
+  $('rD').textContent=sig(10**(cx/L));
+  $('rA').textContent=sig(10**(2*cx/L));
+  $('rK').textContent=sig(10**(3*cx/L));
+  $('rC').textContent=on?sig(10**rel):'off the slide';
+  $('rB').textContent=on?sig(10**(2*rel)):'off the slide';
+  $('rCI').textContent=on?sig(10/10**rel):'off the slide';
+  $('rS').textContent=Math.abs(off)<.5?'closed':off>0?`C 1 over D ${sig(10**(off/L))}`:`C 10 over D ${sig(10**((off+L)/L))}`;
+}
+const pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())};
+svg.addEventListener('pointerdown',e=>{
+  const p=pt(e);
+  if(Math.abs(p.x-(OX+cx))<26) drag={mode:'cur',dx:p.x-(OX+cx)};
+  else if(p.y>102&&p.y<222) drag={mode:'slide',dx:p.x-off};
+  else {cx=clamp(p.x-OX,0,L);drag={mode:'cur',dx:0};upd()}
+  svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener('pointermove',e=>{
+  if(!drag)return; const p=pt(e);
+  if(drag.mode==='cur') cx=clamp(p.x-OX-drag.dx,0,L); else off=clamp(p.x-drag.dx,-L,L);
+  upd();
+});
+const end=()=>{drag=null}; svg.addEventListener('pointerup',end); svg.addEventListener('pointercancel',end);
+
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function tween(o2,c2){
+  const o1=off,c1=cx,t0=performance.now(),D=reduce?0:650;
+  function step(t){
+    const k=D?Math.min(1,(t-t0)/D):1, e=k<.5?2*k*k:1-((-2*k+2)**2)/2;
+    off=o1+(o2-o1)*e; cx=c1+(c2-c1)*e; upd(); if(k<1)requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+const mant=v=>10**frac(Math.log10(v));
+$('setMul').onclick=()=>{
+  const a=+$('ma').value,b=+$('mb').value;
+  if(!(a>0&&b>0)){$('note').textContent='Enter two positive numbers.';return}
+  let o=L*frac(Math.log10(a)), c=o+L*frac(Math.log10(b)), idx='left index (1)';
+  if(c>L+1e-9){o-=L;c-=L;idx='right index (10)'}
+  tween(o,c);
+  $('note').textContent=`The ${idx} of C sits over ${sig(mant(a))} on D. The hairline is over ${sig(mant(b))} on C, and D reads ${sig(mant(a*b))}. Placing the decimal point: ${a} × ${b} = ${sig(a*b)}.`;
+};
+$('reset').onclick=()=>{tween(0,L*Math.log10(2));$('note').textContent=''};
+upd();
+const LG=Math.log10;
+walkthrough({
+  mount:'#walk',
+  title:'A road trip at 58 mph',
+  scenario:'You are driving at a steady 58 mph. How far will you get in 2½ hours, and how much gas will that take in a car that gets 32 miles per gallon? Use C and D for both questions: first a multiplication, then a division.',
+  steps:[
+    {text:'<p>Estimate first. 58 is about 60, and 60 × 2.5 = 150, so the trip covers roughly 150 miles. The slide rule gives digits only, so this rough answer will tell you where the decimal point goes.</p>', apply:()=>tween(0,0)},
+    {text:'<p>Find 58 on the D scale. A slide rule ignores decimal points, so 58 is read at 5.8. Slide the left index of C, the 1, over 5.8 on D. Now look for 2.5 on C: it would land past the right end of D, off the rule.</p>', apply:()=>tween(L*LG(5.8),L*LG(5.8))},
+    {text:'<p>When that happens, use the other end of the slide. Move C so its right index, the 10, sits over 5.8 on D. The whole slide shifts one length to the left.</p>', apply:()=>tween(L*LG(5.8)-L,L*LG(5.8))},
+    {text:'<p>Move the hairline to 2.5 on C. Read D under the hairline: <b>1.45</b>.</p>', apply:()=>tween(L*LG(5.8)-L,L*LG(1.45))},
+    {text:'<p>Place the decimal point using your estimate. The answer is near 150, so 1.45 means <b>145 miles</b>.</p>', apply:()=>tween(L*LG(5.8)-L,L*LG(1.45))},
+    {text:'<p>Now the gas. Gallons = 145 ÷ 32, and division is multiplication run backward. Keep the hairline on 1.45 on D, and slide 3.2 on C until it sits under the hairline.</p>', apply:()=>tween(L*(LG(1.45)-LG(3.2)),L*LG(1.45))},
+    {text:'<p>Read D opposite the index of C. The left 1 is off the rule, so move the hairline to the right index, the 10: D reads <b>4.53</b>. Since 145 ÷ 32 is a little under 5, the trip uses about <b>4.5 gallons</b>.</p>', apply:()=>tween(L*(LG(1.45)-LG(3.2)),L*(LG(1.45)-LG(3.2))+L)}
+  ]
+});
+</script>
+</body>
+</html>

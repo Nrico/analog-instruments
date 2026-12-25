@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nomogram · Analog instruments</title>
+<link rel="stylesheet" href="instruments.css">
+<style>
+.axis{stroke:var(--ink);stroke-width:1.5}
+.edge{stroke:var(--brass-tint);stroke-width:22;stroke-linecap:round}
+.edge-line{stroke:var(--red);stroke-width:1.5}
+.hit-mark{fill:var(--red)}
+.name{font-size:17px;font-style:italic}
+.stage svg{max-width:760px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a href="index.html">Analog instruments</a><span>Calculating</span></header>
+<h1>Nomogram</h1>
+<p class="lede">A calculator made of printed scales. Drag the two red handles along the outer scales. The straightedge between them crosses the middle scale at the answer.</p>
+
+<div class="controls" role="group" aria-label="Choose a nomogram">
+  <button data-mode="mult" aria-pressed="true">Multiplication</button>
+  <button data-mode="par" aria-pressed="false">Parallel resistors and lenses</button>
+</div>
+
+<div class="stage"><svg id="nm" viewBox="0 0 700 500" role="img" aria-label="Nomogram with a straightedge"></svg></div>
+
+<div class="readout">
+  <div><span id="lA">A</span><b id="rA"></b></div>
+  <div><span id="lB">B</span><b id="rB"></b></div>
+  <div><span id="lR">Read on the middle scale</span><b id="rR"></b></div>
+  <div><span>Exact</span><b id="rX"></b></div>
+</div>
+
+<div id="walk"></div>
+
+<section class="notes">
+  <h2>Multiplication</h2>
+  <p>The outer scales are logarithmic. The middle scale sits halfway between them, so a straight line crosses it at the average of the two logarithms. The middle scale is graduated at half the rate, which turns that average into a sum, and a sum of logarithms is a product.</p>
+  <h2>Parallel resistors</h2>
+  <p>Two scales spread at 120 degrees with a third bisecting them. A straight line through R₁ on one and R₂ on the other crosses the middle at the combined resistance, from 1/R = 1/R₁ + 1/R₂. The same chart solves the thin-lens equation, 1/f = 1/u + 1/v. One printed page did the work of a formula, and it never needed batteries.</p>
+</section>
+</div>
+
+<script src="walkthrough.js"></script>
+<script>
+const NS='http://www.w3.org/2000/svg', svg=document.getElementById('nm');
+const el=(t,a,p=svg)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const sig=v=>String(+v.toPrecision(4));
+const isInt=x=>Math.abs(x-Math.round(x))<1e-9;
+const lvl=m=>isInt(m)?3:isInt(m*2)?2:isInt(m*10)?1.6:1;
+const TH={3:16,2:11,1.6:8,1:5};
+
+function logTicks(dec,px){
+  const s=px>=150?[.05,.1,.2]:[.1,.2,.5], out=[];
+  for(let d=0;d<dec;d++) for(const [a,b,st] of [[1,2,s[0]],[2,5,s[1]],[5,10,s[2]]]){
+    const n=Math.round((b-a)/st);
+    for(let j=0;j<n;j++){const m=+(a+j*st).toFixed(4);out.push({m,d,v:m*10**d,f:(d+Math.log10(m))/dec,l:lvl(m)})}
+  }
+  out.push({m:1,d:dec,v:10**dec,f:1,l:3});
+  return out;
+}
+
+/* Multiplication geometry */
+const Y0=460, HH=400, XA=140, XC=350, XB=560;
+const yAB=v=>Y0-Math.log10(v)/2*HH, yC=v=>Y0-Math.log10(v)/4*HH;
+/* Parallel geometry */
+const O={x:350,y:470}, K=3.8, U1={x:-Math.sin(Math.PI/3),y:-.5}, U2={x:Math.sin(Math.PI/3),y:-.5};
+const N1={x:-.5,y:.866}, N2={x:.5,y:.866};
+const onAxis=(u,v)=>({x:O.x+u.x*v*K,y:O.y+u.y*v*K});
+
+let mode='mult';
+const state={mult:{a:4,b:6},par:{a:30,b:60}};
+let staticG, dynG;
+
+function drawStatic(){
+  svg.replaceChildren(); staticG=el('g',{}); dynG=el('g',{});
+  if(mode==='mult'){
+    for(const [x,dir,dec,only,name] of [[XA,-1,2,null,'A'],[XB,1,2,null,'B'],[XC,1,4,[1,2,3,5],'A × B']]){
+      el('line',{x1:x,x2:x,y1:Y0,y2:Y0-HH,class:'axis'},staticG);
+      let d='';
+      for(const t of logTicks(dec,HH/dec)){
+        const y=Y0-t.f*HH, h=TH[t.l];
+        d+= x===XC?`M${x-h/2} ${y}H${x+h/2}`:`M${x} ${y}H${x+dir*h}`;
+        if(t.l===3&&(!only||only.includes(t.m)||t.d===dec)){
+          el('text',{x:x+dir*(x===XC?14:h+5),y:y+4,'text-anchor':dir<0?'end':'start',class:'lab'},staticG).textContent=t.v.toLocaleString();
+        }
+      }
+      el('path',{d,class:'tick'},staticG);
+      el('text',{x,y:Y0-HH-16,'text-anchor':'middle',class:'name'},staticG).textContent=name;
+    }
+  } else {
+    for(const [u,n,name] of [[U1,N1,'R₁'],[U2,N2,'R₂'],[{x:0,y:-1},{x:1,y:0},'R']]){
+      const end=onAxis(u,100);
+      el('line',{x1:O.x,y1:O.y,x2:end.x,y2:end.y,class:'axis'},staticG);
+      let d='';
+      for(let v=1;v<=100;v++){
+        const p=onAxis(u,v), h=v%10===0?14:v%5===0?9:5;
+        d+=`M${p.x.toFixed(1)} ${p.y.toFixed(1)}L${(p.x+n.x*h).toFixed(1)} ${(p.y+n.y*h).toFixed(1)}`;
+        if(v%10===0) el('text',{x:p.x+n.x*(h+11),y:p.y+n.y*(h+11)+4,'text-anchor':'middle',class:'lab'},staticG).textContent=v;
+      }
+      el('path',{d,class:'tick'},staticG);
+      const lp=onAxis(u,108);
+      el('text',{x:lp.x,y:lp.y+5,'text-anchor':'middle',class:'name'},staticG).textContent=name;
+    }
+  }
+  const edge=el('line',{class:'edge'},dynG), edgeLine=el('line',{class:'edge-line'},dynG);
+  const mark=el('circle',{r:4.5,class:'hit-mark'},dynG);
+  const hA=el('circle',{r:11,class:'handle',tabindex:0,role:'slider','aria-label':'First value'},dynG);
+  const hB=el('circle',{r:11,class:'handle',tabindex:0,role:'slider','aria-label':'Second value'},dynG);
+  hA.dataset.k='a'; hB.dataset.k='b';
+  dynG.parts={edge,edgeLine,mark,hA,hB};
+  for(const h of [hA,hB]) h.addEventListener('keydown',e=>{
+    const s=state[mode], k=h.dataset.k, f=mode==='mult'?1.02:1;
+    if(['ArrowUp','ArrowRight'].includes(e.key)){s[k]=mode==='mult'?s[k]*f:s[k]+f}
+    else if(['ArrowDown','ArrowLeft'].includes(e.key)){s[k]=mode==='mult'?s[k]/f:s[k]-f}
+    else return;
+    e.preventDefault(); s[k]=clamp(s[k],1,100); update();
+  });
+  const isM=mode==='mult';
+  $('lA').textContent=isM?'A':'R₁'; $('lB').textContent=isM?'B':'R₂';
+  update();
+}
+
+function positions(){
+  const s=state[mode];
+  if(mode==='mult') return {A:{x:XA,y:yAB(s.a)},B:{x:XB,y:yAB(s.b)}};
+  return {A:onAxis(U1,s.a),B:onAxis(U2,s.b)};
+}
+
+function update(){
+  const s=state[mode], {A,B}=positions(), P=dynG.parts;
+  const dx=B.x-A.x, dy=B.y-A.y, len=Math.hypot(dx,dy)||1, ux=dx/len, uy=dy/len;
+  for(const l of [P.edge,P.edgeLine]){l.setAttribute('x1',A.x-ux*70);l.setAttribute('y1',A.y-uy*70);l.setAttribute('x2',B.x+ux*70);l.setAttribute('y2',B.y+uy*70)}
+  P.hA.setAttribute('cx',A.x);P.hA.setAttribute('cy',A.y);P.hB.setAttribute('cx',B.x);P.hB.setAttribute('cy',B.y);
+  let mx,my,read,exact;
+  if(mode==='mult'){
+    mx=XC; my=(A.y+B.y)/2; read=10**((Y0-my)*4/HH); exact=s.a*s.b;
+  } else {
+    const t=(O.x-A.x)/(B.x-A.x); mx=O.x; my=A.y+t*(B.y-A.y); read=(O.y-my)/K; exact=s.a*s.b/(s.a+s.b);
+  }
+  P.mark.setAttribute('cx',mx);P.mark.setAttribute('cy',my);
+  P.hA.setAttribute('aria-valuenow',sig(s.a));P.hB.setAttribute('aria-valuenow',sig(s.b));
+  $('rA').textContent=sig(s.a); $('rB').textContent=sig(s.b); $('rR').textContent=sig(read); $('rX').textContent=sig(exact);
+}
+
+const pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())};
+let dragK=null;
+svg.addEventListener('pointerdown',e=>{
+  const p=pt(e), {A,B}=positions(), dA=Math.hypot(p.x-A.x,p.y-A.y), dB=Math.hypot(p.x-B.x,p.y-B.y);
+  if(Math.min(dA,dB)>40) return;
+  dragK=dA<dB?'a':'b'; svg.setPointerCapture(e.pointerId); move(p);
+});
+function move(p){
+  const s=state[mode];
+  if(mode==='mult') s[dragK]=clamp(10**((Y0-p.y)*2/HH),1,100);
+  else {const u=dragK==='a'?U1:U2; s[dragK]=clamp(((p.x-O.x)*u.x+(p.y-O.y)*u.y)/K,1,100)}
+  update();
+}
+svg.addEventListener('pointermove',e=>{if(dragK) move(pt(e))});
+const end=()=>{dragK=null}; svg.addEventListener('pointerup',end); svg.addEventListener('pointercancel',end);
+
+function setMode(m){
+  mode=m;
+  document.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.mode===m));
+  drawStatic();
+}
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
+drawStatic();
+const setNM=(m,a,b)=>{state[m]={a,b};setMode(m)};
+walkthrough({
+  mount:'#walk',
+  title:'Distance driven, and two water sources',
+  scenario:'Two everyday problems. First: driving at 58 mph for 2½ hours, how far do you get? Second: your stock tank fills in 60 minutes from the well pump or 30 minutes from the hose. How long with both running?',
+  steps:[
+    {text:'<p>On the multiplication chart, drag the left handle to <b>58</b> on scale A, your speed.</p>', apply:()=>setNM('mult',58,1)},
+    {text:'<p>Drag the right handle to <b>2.5</b> on scale B, the hours of driving. The straightedge pivots as you move it.</p>', apply:()=>setNM('mult',58,2.5)},
+    {text:'<p>Read where the straightedge crosses the middle scale: <b>145</b>. You will cover 145 miles. This chart answers any multiplication with both factors between 1 and 100.</p>', apply:()=>setNM('mult',58,2.5)},
+    {text:'<p>Switch to the parallel chart. Set both handles to 60 to get a feel for it: two sources that each take 60 minutes fill the tank in <b>30</b> minutes together, which makes sense, since each fills half.</p>', apply:()=>setNM('par',60,60)},
+    {text:'<p>Now the real problem. Leave R₁ at 60 for the pump and drag R₂ to <b>30</b> for the hose. The straightedge crosses the middle scale at <b>20</b>.</p>', apply:()=>setNM('par',60,30)},
+    {text:'<p>With both running, the tank fills in <b>20 minutes</b>. The arithmetic behind it: the pump does 1/60 of the tank per minute and the hose 1/30, and 1/60 + 1/30 = 1/20. The same chart combines electrical resistors, two painters sharing a job and camera lens focus.</p>', apply:()=>setNM('par',60,30)}
+  ]
+});
+</script>
+</body>
+</html>

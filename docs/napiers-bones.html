@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Napier’s bones · Analog instruments</title>
+<link rel="stylesheet" href="instruments.css">
+<style>
+.cell{fill:none;stroke:var(--wood-edge);stroke-width:1}
+.diag{stroke:var(--ink-soft);stroke-width:1}
+.big{font-size:24px;font-family:'IM Fell English',Georgia,serif}
+.tens,.units{font-size:19px;font-variant-numeric:tabular-nums}
+.zero{fill:var(--ink-soft);opacity:.55}
+.hl{fill:var(--brass-tint);stroke:var(--brass);stroke-width:2}
+.hl-soft{fill:var(--brass-tint);opacity:.5}
+.hit{fill:transparent;cursor:pointer}
+.hit:hover+text{fill:var(--brass)}
+.work{max-width:66ch;margin-top:1.4rem}
+.work h2{font-family:'IM Fell English',Georgia,serif;font-weight:400;font-size:1.65rem;margin:0 0 .3rem}
+.work ol{padding-left:1.4rem;margin:.6rem 0}
+.work li{margin:.2rem 0;font-variant-numeric:tabular-nums}
+.work li span{color:var(--ink-soft)}
+.result{font-size:1.4rem;margin:.8rem 0;font-variant-numeric:tabular-nums}
+.work table{border-collapse:collapse;font-variant-numeric:tabular-nums;margin:.5rem 0}
+.work td{padding:.2rem 1.2rem .2rem 0;border-bottom:1px solid var(--rule)}
+.work td:last-child{text-align:right}
+.work tr.sum td{border-bottom:none;border-top:2px solid var(--ink);font-weight:500}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a href="index.html">Analog instruments</a><span>Calculating</span></header>
+<h1>Napier’s bones</h1>
+<p class="lede">John Napier’s 1617 multiplying rods. Lay out one rod for each digit of a number. To multiply by a single digit, read across that row and add along the diagonals. Click a row number on the left rod to read it.</p>
+
+<div class="controls">
+  <label>Number on the rods <input id="mc" inputmode="numeric" value="4627" autocomplete="off" style="width:9rem"></label>
+  <label>Multiply by <input id="mp" inputmode="numeric" value="7" autocomplete="off" style="width:7rem"></label>
+</div>
+
+<div class="stage"><svg id="nb" role="group" aria-label="Napier’s rods"></svg></div>
+<div id="work" class="work" aria-live="polite"></div>
+
+<div id="walk"></div>
+
+<section class="notes">
+  <h2>Why the diagonals</h2>
+  <p>Each square holds a one-digit times table entry with its tens above the slash and its ones below. Neighboring rods line up so that the ones of one square and the tens of the square to its right fall in the same diagonal strip, which is exactly the same place value. Adding a strip is the carrying step of long multiplication, done visually.</p>
+  <p>For a multi-digit multiplier, read one row per digit, shift each result by its place, and add them up. That is ordinary long multiplication, with the times tables already written out for you.</p>
+</section>
+</div>
+
+<script src="walkthrough.js"></script>
+<script>
+const NS='http://www.w3.org/2000/svg', svg=document.getElementById('nb');
+const el=(t,a,p=svg)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
+const mc=document.getElementById('mc'), mp=document.getElementById('mp'), workEl=document.getElementById('work');
+const PL=['ones','tens','hundreds','thousands','ten-thousands','hundred-thousands','millions','ten-millions','hundred-millions','billions','ten-billions','hundred-billions'];
+let digits=[], sel=7, numStr='0';
+
+function build(){
+  numStr=mc.value.replace(/\D/g,'').replace(/^0+(?=\d)/,'').slice(0,10)||'0';
+  digits=[...numStr].map(Number);
+  const mult=mp.value.replace(/\D/g,'').replace(/^0+(?=\d)/,'').slice(0,6);
+  const used=new Set([...mult].map(Number).filter(d=>d>0));
+  if(mult.length===1&&+mult>0) sel=+mult;
+  const n=digits.length, CW=56, G=10, HH=50, RH=56, W=G+(n+1)*(CW+G), H=HH+9*RH+2*G;
+  svg.replaceChildren(); svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.style.maxWidth=(W*1.25)+'px';
+  for(const r of used) if(r!==sel) el('rect',{x:G/2,y:G+HH+(r-1)*RH,width:W-G,height:RH,class:'hl-soft'});
+  el('rect',{x:G/2,y:G+HH+(sel-1)*RH,width:W-G,height:RH,class:'hl'});
+
+  el('rect',{x:G,y:G,width:CW,height:HH+9*RH,rx:4,class:'wood'});
+  el('text',{x:G+CW/2,y:G+34,class:'big','text-anchor':'middle'}).textContent='×';
+  for(let r=1;r<=9;r++){
+    const y=G+HH+(r-1)*RH;
+    const hit=el('rect',{x:G,y,width:CW,height:RH,class:'hit',tabindex:0,role:'button','aria-label':`Read row ${r}`});
+    el('text',{x:G+CW/2,y:y+RH/2+8,class:'big','text-anchor':'middle'}).textContent=r;
+    const go=()=>{sel=r;build();svg.querySelectorAll('.hit')[r-1].focus()};
+    hit.addEventListener('click',go);
+    hit.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}});
+  }
+  digits.forEach((dg,i)=>{
+    const x=G+(i+1)*(CW+G);
+    el('rect',{x,y:G,width:CW,height:HH+9*RH,rx:4,class:'wood'});
+    el('text',{x:x+CW/2,y:G+34,class:'big','text-anchor':'middle'}).textContent=dg;
+    for(let r=1;r<=9;r++){
+      const y=G+HH+(r-1)*RH, p=dg*r;
+      el('rect',{x,y,width:CW,height:RH,class:'cell'});
+      el('line',{x1:x+CW,y1:y,x2:x,y2:y+RH,class:'diag'});
+      el('text',{x:x+16,y:y+24,class:'tens'+(p<10?' zero':''),'text-anchor':'middle'}).textContent=Math.floor(p/10);
+      el('text',{x:x+CW-16,y:y+RH-12,class:'units','text-anchor':'middle'}).textContent=p%10;
+    }
+  });
+  work(mult);
+}
+
+function rowRead(r){
+  const n=digits.length, P=digits.map(d=>d*r), steps=[]; let carry=0, out='';
+  for(let k=0;k<=n;k++){
+    const iU=n-1-k, iT=n-k, terms=[];
+    if(iU>=0) terms.push(P[iU]%10);
+    if(iT<n) terms.push(Math.floor(P[iT]/10));
+    const s=terms.reduce((a,b)=>a+b,0)+carry;
+    steps.push({k,terms,carry,s}); out=(s%10)+out; carry=Math.floor(s/10);
+  }
+  if(carry) out=carry+out;
+  return {steps,value:BigInt(out)};
+}
+
+function work(mult){
+  const R=rowRead(sel), n=digits.length;
+  let h=`<h2>Reading row ${sel}</h2><p>Add each diagonal strip, starting from the right.</p><ol>`;
+  R.steps.forEach(s=>{
+    if(s.k===n&&s.s===0) return;
+    const parts=[...s.terms];
+    if(s.carry) parts.push(`${s.carry} carried`);
+    const expr=parts.join(' + ')+(parts.length>1?` = ${s.s}`:'');
+    h+=`<li><span>${PL[s.k]||('10^'+s.k)} strip:</span> ${expr}, write ${s.s%10}${s.s>9?' and carry 1':''}</li>`;
+  });
+  h+=`</ol><p class="result">${BigInt(numStr).toLocaleString()} × ${sel} = ${R.value.toLocaleString()}</p>`;
+  if(mult.length>1){
+    const L=mult.length; let total=0n;
+    h+=`<h2>Multiplying by ${BigInt(mult).toLocaleString()}</h2><p>Read one row for each digit, shift it by its place, then add.</p><table>`;
+    for(let p=0;p<L;p++){
+      const d=+mult[L-1-p], part=BigInt(numStr)*BigInt(d)*10n**BigInt(p); total+=part;
+      h+=`<tr><td>Row ${d}, ${PL[p]} place</td><td>${part.toLocaleString()}</td></tr>`;
+    }
+    h+=`<tr class="sum"><td>Total</td><td>${total.toLocaleString()}</td></tr></table>`;
+  }
+  workEl.innerHTML=h;
+}
+mc.addEventListener('input',build); mp.addEventListener('input',build);
+build();
+const setNB=(num,mul,row)=>{mc.value=num;mp.value=mul;sel=row;build()};
+walkthrough({
+  mount:'#walk',
+  title:'Paying at the pump',
+  scenario:'Gas is $3.79 a gallon and you pump 14 gallons. What do you pay? Work in cents, so the problem becomes 379 × 14.',
+  steps:[
+    {text:'<p>Lay out a rod for each digit of 379: the 3 rod, the 7 rod and the 9 rod, side by side. The index rod with 1 to 9 sits on the left.</p>', apply:()=>setNB('379','',1)},
+    {text:'<p>14 has two digits, so read two rows and add them. Start with the ones digit, 4. Across row 4 the squares read 1|2, 2|8 and 3|6, which are 3×4, 7×4 and 9×4.</p>', apply:()=>setNB('379','',4)},
+    {text:'<p>Add along the diagonal strips from the right. The ones strip holds just 6. The next strip is 8 + 3 = 11: write 1 and carry 1. The next is 2 + 2 + the 1 you carried = 5. The last strip is 1. Read it off: row 4 gives <b>1,516</b>.</p>', apply:()=>setNB('379','',4)},
+    {text:'<p>Now the tens digit, 1. Row 1 is simply 379. Because this 1 stands for ten, shift the row one place to the left, making it <b>3,790</b>.</p>', apply:()=>setNB('379','',1)},
+    {text:'<p>Add the two rows: 1,516 + 3,790 = 5,306 cents. You pay <b>$53.06</b>. The rods supplied every times-table entry, so all you did was add.</p>', apply:()=>setNB('379','14',1)}
+  ]
+});
+</script>
+</body>
+</html>
