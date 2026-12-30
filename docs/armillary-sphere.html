@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Armillary sphere · Analog instruments</title>
+<link rel="stylesheet" href="instruments.css">
+<style>
+.stage svg{max-width:680px;cursor:grab}
+.stage svg:active{cursor:grabbing}
+.view-btns{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.2rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a href="index.html">Analog instruments</a><span>Sky and navigation</span></header>
+<h1>Armillary sphere</h1>
+<p class="lede">The skeleton of the heavens in nested brass rings. Drag anywhere on the sphere to turn it in three dimensions. Slide the date to move the Sun along the tilted ecliptic band, slide the hour to spin the celestial cage inside your fixed teal horizon ring, and tilt your latitude to see how the seasons change from the equator to the Arctic Circle.</p>
+
+<div class="controls">
+  <label>Date <input id="day" type="range" min="1" max="365" value="172" style="width:8rem"> <span id="dayLab" style="min-width:4.4rem;display:inline-block">Jun 21</span></label>
+  <label>Solar hour <input id="hr" type="range" min="0" max="24" value="14" step="0.1" style="width:8rem"> <span id="hrLab" style="min-width:3.4rem;display:inline-block">14:00</span></label>
+  <label>Latitude <input id="lat" type="range" min="-66" max="80" value="36.4" step="0.5" style="width:7.5rem"> <span id="latLab" style="min-width:4.2rem;display:inline-block">36.4°N</span></label>
+  <button id="spinBtn" aria-pressed="false">Spin day</button>
+</div>
+<div class="controls view-btns">
+  <span style="color:var(--ink-soft);font-size:.92rem;font-style:italic">Viewpoint:</span>
+  <button data-view="iso">Isometric</button>
+  <button data-view="side">Side profile (latitude)</button>
+  <button data-view="north">North Pole</button>
+  <button data-view="horizon">Horizon level</button>
+</div>
+<p class="hint" id="msg">The wide teal ring is your flat local horizon: anything above it is visible in your sky, and anything below it has set. The dashed red ring is the ecliptic, tilted 23.4° to the brass equator.</p>
+
+<div class="stage"><svg id="arm" viewBox="0 0 680 640" role="img" aria-label="Interactive 3D brass armillary sphere with horizon, meridian, equator, tropics, and ecliptic rings"></svg></div>
+
+<div class="readout">
+  <div><span>Sun declination</span><b id="rDec"></b></div>
+  <div><span>Sun altitude &amp; status</span><b id="rAlt"></b></div>
+  <div><span>Daylight length</span><b id="rDay"></b></div>
+  <div><span>Polar axis tilt</span><b id="rPol"></b></div>
+</div>
+
+<div id="walk"></div>
+
+<section class="notes">
+  <h2>The sky built out of brass hoops</h2>
+  <p>From ancient Alexandria to Renaissance observatories, astronomers used armillary spheres (<em>armilla</em> means bracelet or ring) to teach and visualize spherical astronomy. Rather than drawing stars on a solid globe, every important great circle of the sky—the celestial equator, the tilted ecliptic, the tropics, the colures, the meridian, and the local horizon—becomes an open ring around a tiny central Earth.</p>
+  <h2>Why seasons happen in one glance</h2>
+  <p>Because the ecliptic ring is tilted 23.4° to the celestial equator, the Sun rides high above the equator in June and low beneath it in December. Watch the red Sun bead as you spin the hour slider: in June over Taos, more than 60% of its daily circle lies <em>above</em> the teal horizon ring (14.5 hours of daylight). In December, more than half of its circle dips <em>below</em> the horizon ring (9.7 hours).</p>
+</section>
+</div>
+
+<script src="walkthrough.js"></script>
+<script>
+const NS='http://www.w3.org/2000/svg', svg=document.getElementById('arm');
+const el=(t,a,p=svg)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
+const $=id=>document.getElementById(id);
+const DEG=Math.PI/180, RAD=180/Math.PI, OBL=23.439;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const mod=(a,n)=>((a%n)+n)%n;
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MDAYS=[31,28,31,30,31,30,31,31,30,31,30,31];
+function doyLabel(d){let r=Math.round(clamp(d,1,365)); for(let m=0;m<12;m++){if(r<=MDAYS[m]) return `${MONTHS[m]} ${r}`; r-=MDAYS[m]} return 'Dec 31'}
+function fmtHM(h){const m=((Math.round(h*60)%1440)+1440)%1440; return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`}
+
+const CX=340, CY=305, R=210, RE=34;
+
+// State
+let doy=172, hr=14.0, lat=36.4;
+let yaw=-36, pitch=20; // camera orbit angles (deg)
+let drag=null, spinning=false;
+
+// 3D Vector helpers in Local Horizon Frame:
+// +X = East, +Y = Up (Zenith), +Z = South (so -Z = North!)
+function rotX(v, a){const c=Math.cos(a),s=Math.sin(a); return [v[0], v[1]*c-v[2]*s, v[1]*s+v[2]*c]}
+function rotY(v, a){const c=Math.cos(a),s=Math.sin(a); return [v[0]*c+v[2]*s, v[1], -v[0]*s+v[2]*c]}
+function rotZ(v, a){const c=Math.cos(a),s=Math.sin(a); return [v[0]*c-v[1]*s, v[0]*s+v[1]*c, v[2]]}
+
+// Transform from Celestial Equatorial Frame (x=VernalEq, y=NCP, z=+90°RA?) into Local Horizon Frame:
+// Easier & exact: In Celestial Frame C, let:
+//   +Y_c = North Celestial Pole
+//   +Z_c = Meridian (HA = 0, South!) when LST = 0? Let's keep RA/HA explicit!
+//   A celestial point at (HA_rad, dec_rad) in Equatorial-Meridian frame (Y = NCP, Z = South meridian, X = West):
+//   Wait: if +Z is South and +X is East, then West is -X!
+//   At HA = 0 (South), point is in +Z/Y plane: (0, sin(dec), cos(dec))
+//   At HA = -90° (East), point is (+cos(dec), sin(dec), 0) -> x = -cos(dec)*sin(HA)!
+//   Let's check: HA increases toward West (-X).
+//   Now tilt the Equatorial-Meridian frame around the East-West (X) axis so NCP (+Y_c) moves to altitude `lat` toward North (-Z)!
+//   In local horizon frame (X=East, Y=Up, Z=South):
+//     NCP vector = (0, sin(lat), -cos(lat))
+//     Equatorial South (HA=0, dec=0) vector = (0, cos(lat), sin(lat))  [altitude = 90°-lat toward South!]
+//     Check dot product: 0 + sin*cos - cos*sin = 0!
+//     Check at lat=90° (North Pole): NCP = (0, 1, 0) [Up!], Eq South = (0, 0, 1) [South horizon!].
+//     Check at lat=0° (Equator): NCP = (0, 0, -1) [North horizon!], Eq South = (0, 1, 0) [Zenith!].
+//   So any point with local-meridian coordinates (e_x, e_y, e_z) [where e_y is along NCP, e_z along Eq South, e_x along East]:
+//     X = e_x
+//     Y = e_y * sin(lat) + e_z * cos(lat)
+//     Z = -e_y * cos(lat) + e_z * sin(lat)
+function eqToHorizon(ex, ey, ez, latDeg){
+  const p=latDeg*DEG, s=Math.sin(p), c=Math.cos(p);
+  return [ex, ey*s + ez*c, -ey*c + ez*s];
+}
+// Celestial point (raDeg, decDeg) at given LST (deg) -> horizon coords:
+// HA = LST - raDeg; East = -cos(dec)*sin(HA), NCP = sin(dec), EqSouth = cos(dec)*cos(HA)
+function celToHorizon(raDeg, decDeg, lstDeg, latDeg, rad=R){
+  const H=(lstDeg-raDeg)*DEG, d=decDeg*DEG;
+  const ex=-Math.cos(d)*Math.sin(H)*rad;
+  const ey=Math.sin(d)*rad;
+  const ez=Math.cos(d)*Math.cos(H)*rad;
+  return eqToHorizon(ex, ey, ez, latDeg);
+}
+
+// Camera projection (weak perspective for crisp 3D depth)
+function cam(v){
+  // Rotate world by yaw around Y, then pitch around X
+  let q=rotY(v, yaw*DEG);
+  q=rotX(q, pitch*DEG);
+  const f=1100/(1100-q[2]);
+  return {x:CX+q[0]*f, y:CY-q[1]*f, z:q[2]}; // +z is TOWARD viewer
+}
+
+function sunPos(d){
+  const lam=mod((d-80)*360/365.2422,360);
+  const l=lam*DEG, e=OBL*DEG;
+  const dec=Math.asin(Math.sin(e)*Math.sin(l))*RAD;
+  const ra=mod(Math.atan2(Math.cos(e)*Math.sin(l),Math.cos(l))*RAD,360);
+  return {lam, ra, dec};
+}
+
+// Render segmented 3D circles with back/front depth sorting!
+function addRingSegments(segs, pts3d, styleFront, styleBack){
+  const n=pts3d.length;
+  for(let i=0;i<n;i++){
+    const a=cam(pts3d[i]), b=cam(pts3d[(i+1)%n]);
+    const zm=(a.z+b.z)/2;
+    segs.push({z:zm, x1:a.x, y1:a.y, x2:b.x, y2:b.y, st:zm>=0?styleFront:styleBack});
+  }
+}
+
+function render(){
+  svg.innerHTML='';
+  const sp=sunPos(doy);
+  const lstDeg=mod(sp.ra + (hr-12)*15, 360);
+
+  // Wooden/brass pedestal stand underneath the fixed Meridian & Horizon rings
+  const standTop=CY+R+14;
+  el('path',{d:`M${CX-14} ${standTop-6} L${CX-24} ${standTop+68} H${CX+24} L${CX+14} ${standTop-6} Z`,fill:'var(--wood)',stroke:'var(--brass)','stroke-width':2});
+  el('ellipse',{cx:CX,cy:standTop+72,rx:96,ry:16,fill:'var(--wood)',stroke:'var(--ink)','stroke-width':2});
+  el('ellipse',{cx:CX,cy:standTop+68,rx:76,ry:11,fill:'none',stroke:'var(--brass)','stroke-width':1.4});
+
+  const segs=[];
+  const N=72;
+
+  // 1. Fixed Horizon Ring (horizontal Y=0, radius R+18, teal/verdigris)
+  const horPts=[];
+  for(let i=0;i<N;i++){const a=i/N*2*Math.PI; horPts.push([(R+18)*Math.sin(a), 0, (R+18)*Math.cos(a)])}
+  addRingSegments(segs, horPts,
+    {stroke:'var(--verdigris)','stroke-width':6,opacity:.92},
+    {stroke:'var(--verdigris)','stroke-width':3.5,opacity:.38});
+
+  // 2. Fixed Outer Brass Meridian Ring (X=0 plane, radius R+10)
+  const merPts=[];
+  for(let i=0;i<N;i++){const a=i/N*2*Math.PI; merPts.push([0, (R+10)*Math.cos(a), (R+10)*Math.sin(a)])}
+  addRingSegments(segs, merPts,
+    {stroke:'var(--brass)','stroke-width':5,opacity:.92},
+    {stroke:'var(--brass)','stroke-width':2.8,opacity:.34});
+
+  // 3. Celestial Equator (dec = 0)
+  const eqPts=[];
+  for(let i=0;i<N;i++) eqPts.push(celToHorizon(i*360/N, 0, lstDeg, lat, R));
+  addRingSegments(segs, eqPts,
+    {stroke:'var(--brass)','stroke-width':3.2,opacity:.9},
+    {stroke:'var(--brass)','stroke-width':1.8,opacity:.32});
+
+  // 4. Tropics of Cancer (+23.4°) and Capricorn (-23.4°)
+  for(const d of [OBL, -OBL]){
+    const tp=[];
+    for(let i=0;i<N;i++) tp.push(celToHorizon(i*360/N, d, lstDeg, lat, R));
+    addRingSegments(segs, tp,
+      {stroke:'var(--ink-soft)','stroke-width':1.6,opacity:.75},
+      {stroke:'var(--ink-soft)','stroke-width':1.0,opacity:.26});
+  }
+
+  // 5. Equinoctial & Solstitial Colures (RA = 0°/180° and 90°/270°)
+  for(const ra0 of [0, 90]){
+    const cp=[];
+    for(let i=0;i<N;i++){
+      const ang=i/N*2*Math.PI;
+      const dec=Math.asin(Math.sin(ang))*RAD;
+      const ra=Math.cos(ang)>=0?ra0:ra0+180;
+      cp.push(celToHorizon(ra, dec, lstDeg, lat, R));
+    }
+    addRingSegments(segs, cp,
+      {stroke:'var(--brass)','stroke-width':1.8,opacity:.65},
+      {stroke:'var(--brass)','stroke-width':1.1,opacity:.22});
+  }
+
+  // 6. Tilted Ecliptic Band (Sun's annual path, crimson)
+  const eclPts=[];
+  for(let i=0;i<N;i++){
+    const lam=i*360/N*DEG, e=OBL*DEG;
+    const dec=Math.asin(Math.sin(e)*Math.sin(lam))*RAD;
+    const ra=mod(Math.atan2(Math.cos(e)*Math.sin(lam),Math.cos(lam))*RAD,360);
+    eclPts.push(celToHorizon(ra, dec, lstDeg, lat, R-3));
+  }
+  addRingSegments(segs, eclPts,
+    {stroke:'var(--red)','stroke-width':4,opacity:.92},
+    {stroke:'var(--red)','stroke-width':2.2,opacity:.35});
+
+  // 7. Today's Sun diurnal circle (dashed gold-red ring showing today's path above & below horizon!)
+  const sunCircle=[];
+  for(let i=0;i<N;i++) sunCircle.push(celToHorizon(i*360/N, sp.dec, lstDeg, lat, R-6));
+  addRingSegments(segs, sunCircle,
+    {stroke:'var(--red)','stroke-width':1.5,'stroke-dasharray':'4 4',opacity:.65},
+    {stroke:'var(--red)','stroke-width':1,'stroke-dasharray':'3 5',opacity:.25});
+
+  // Polar axis rod (South Pole to North Pole)
+  const pN=cam(eqToHorizon(0, R+16, 0, lat));
+  const pS=cam(eqToHorizon(0, -(R+16), 0, lat));
+  segs.push({z:-1, x1:pS.x, y1:pS.y, x2:pN.x, y2:pN.y, st:{stroke:'var(--ink)','stroke-width':1.6,opacity:.65}});
+
+  // Sun 3D position
+  const sun3=celToHorizon(sp.ra, sp.dec, lstDeg, lat, R-3);
+  const sunC=cam(sun3);
+
+  // Split segments behind Earth (z < 0) and in front of Earth (z >= 0)
+  segs.sort((a,b)=>a.z-b.z);
+  const drawSeg=s=>el('line',Object.assign({x1:s.x1.toFixed(1),y1:s.y1.toFixed(1),x2:s.x2.toFixed(1),y2:s.y2.toFixed(1),'stroke-linecap':'round'},s.st));
+
+  // Back hemisphere
+  for(const s of segs) if(s.z<0) drawSeg(s);
+  if(sunC.z<0) drawSun(sunC, sun3[1]>=0);
+
+  // Central Earth globe (at origin, radius RE)
+  el('circle',{cx:CX,cy:CY,r:RE,fill:'var(--wood)',stroke:'var(--ink)','stroke-width':1.8});
+  // Earth equator & observer latitude dot
+  const ePts=[];
+  for(let i=0;i<=36;i++){
+    const a=i/36*2*Math.PI;
+    const q=cam(eqToHorizon(Math.sin(a)*RE, 0, Math.cos(a)*RE, lat));
+    if(q.z>=-2) ePts.push(`${q.x.toFixed(1)},${q.y.toFixed(1)}`);
+  }
+  if(ePts.length>1) el('polyline',{points:ePts.join(' '),fill:'none',stroke:'var(--verdigris)','stroke-width':1.3,opacity:.8});
+  // Zenith observer dot on Earth (0, RE, 0)
+  const obs=cam([0, RE, 0]);
+  if(obs.z>=-4) el('circle',{cx:obs.x,cy:obs.y,r:3.5,fill:'var(--verdigris)',stroke:'var(--paper)','stroke-width':1});
+
+  // Front hemisphere
+  for(const s of segs) if(s.z>=0) drawSeg(s);
+  if(sunC.z>=0) drawSun(sunC, sun3[1]>=0);
+
+  // Horizon compass labels (N, E, S, W) + North Pole label
+  for(const [lbl,v] of [['N',[0,0,-(R+32)]],['S',[0,0,R+32]],['E',[R+32,0,0]],['W',[-(R+32),0,0]]]){
+    const c=cam(v);
+    el('text',{x:c.x,y:c.y+4,'text-anchor':'middle',style:`font-size:12px;font-weight:500;fill:var(--verdigris);opacity:${c.z>=0?1:.55}`}).textContent=lbl;
+  }
+  el('circle',{cx:pN.x,cy:pN.y,r:4,fill:'var(--brass)',stroke:'var(--ink)','stroke-width':1.2});
+  el('text',{x:pN.x+8,y:pN.y-6,style:'font-size:11px;fill:var(--brass);font-style:italic'}).textContent='Polaris (NCP)';
+
+  // Readouts
+  const alt=Math.asin(clamp(sun3[1]/(R-3),-1,1))*RAD;
+  $('dayLab').textContent=doyLabel(doy);
+  $('hrLab').textContent=fmtHM(hr);
+  $('latLab').textContent=`${Math.abs(lat).toFixed(1)}°${lat>=0?'N':'S'}`;
+  $('rDec').textContent=`${sp.dec>=0?'+':'−'}${Math.abs(sp.dec).toFixed(1)}°`;
+  $('rAlt').textContent=alt>=0?`${alt.toFixed(1)}° (above horizon)`:`${alt.toFixed(1)}° (below horizon)`;
+
+  const cosH0=-Math.tan(lat*DEG)*Math.tan(sp.dec*DEG);
+  if(cosH0<-1) $('rDay').textContent='24.0 h (midnight sun)';
+  else if(cosH0>1) $('rDay').textContent='0.0 h (polar night)';
+  else $('rDay').textContent=`${(2*Math.acos(cosH0)*RAD/15).toFixed(1)} hours`;
+  $('rPol').textContent=`${Math.abs(lat).toFixed(1)}° above ${lat>=0?'North':'South'} horizon`;
+}
+
+function drawSun(c, above){
+  el('circle',{cx:c.x,cy:c.y,r:above?13:9,fill:'var(--red)',opacity:above?.24:.12});
+  el('circle',{cx:c.x,cy:c.y,r:above?7.5:5.5,fill:above?'var(--red)':'var(--paper)',stroke:'var(--red)','stroke-width':2});
+}
+
+// Drag to orbit in 3D
+svg.addEventListener('pointerdown',e=>{
+  drag={x:e.clientX,y:e.clientY,yaw0:yaw,pitch0:pitch};
+  svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener('pointermove',e=>{
+  if(!drag) return;
+  yaw=drag.yaw0+(e.clientX-drag.x)*0.45;
+  pitch=clamp(drag.pitch0+(e.clientY-drag.y)*0.4,-82,82);
+  render();
+});
+const end=()=>{drag=null};
+svg.addEventListener('pointerup',end); svg.addEventListener('pointercancel',end);
+
+$('day').addEventListener('input',e=>{doy=+e.target.value;render()});
+$('hr').addEventListener('input',e=>{hr=+e.target.value;render()});
+$('lat').addEventListener('input',e=>{lat=+e.target.value;render()});
+
+let lastT=0;
+$('spinBtn').addEventListener('click',()=>{
+  spinning=!spinning;
+  $('spinBtn').setAttribute('aria-pressed',String(spinning));
+  if(spinning) requestAnimationFrame(spin);
+});
+function spin(t){
+  if(!spinning){lastT=0;return}
+  if(lastT){
+    const dt=Math.min(0.1,(t-lastT)/1000);
+    hr=mod(hr+dt*2.4,24);
+    $('hr').value=hr.toFixed(1);
+    render();
+  }
+  lastT=t;
+  requestAnimationFrame(spin);
+}
+
+const VIEWS={iso:{yaw:-36,pitch:20}, side:{yaw:-90,pitch:4}, north:{yaw:0,pitch:62}, horizon:{yaw:-20,pitch:2}};
+document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>tweenTo(VIEWS[b.dataset.view])));
+
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let twId=0;
+function tweenTo({d=doy, h=hr, la=lat, yaw:y2=yaw, pitch:p2=pitch}){
+  if(spinning){spinning=false;$('spinBtn').setAttribute('aria-pressed','false')}
+  const my=++twId, d0=doy, h0=hr, l0=lat, y0=yaw, p0=pitch, t0=performance.now(), D=reduce?0:750;
+  function step(t){
+    if(my!==twId) return;
+    const k=D?Math.min(1,(t-t0)/D):1, e=k<.5?2*k*k:1-((-2*k+2)**2)/2;
+    doy=Math.round(d0+(d-d0)*e); hr=h0+(h-h0)*e; lat=l0+(la-l0)*e;
+    yaw=y0+(y2-y0)*e; pitch=p0+(p2-p0)*e;
+    $('day').value=doy; $('hr').value=hr.toFixed(1); $('lat').value=lat.toFixed(1);
+    render();
+    if(k<1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+render();
+
+walkthrough({
+  mount:'#walk',
+  title:'Why summer days are long and winter days are short',
+  scenario:'Everything about the seasons—day length, noon Sun height, and even the midnight Sun—comes from one single angle: the 23.4° tilt between the brass equator and the red ecliptic.',
+  steps:[
+    {text:'<p>Look at the sphere from the side at <b>Taos (36.4°N)</b> on the <b>vernal equinox (March 21)</b>. The red Sun sits right where the ecliptic crosses the brass equator (declination 0°). Exactly half its dashed daily ring lies above the teal horizon: <b>12.0 hours</b> of day, 12 of night.</p>', apply:()=>tweenTo({d:80,h:12,la:36.4,yaw:-90,pitch:6})},
+    {text:'<p>Now slide the date to the <b>summer solstice (June 21)</b>. The red Sun climbs <b>+23.4° north</b> of the equator onto the Tropic of Cancer. Look at its dashed daily circle: a huge arc now sits above the teal horizon ring—giving Taos <b>14.5 hours of daylight</b> and a 77° noon Sun.</p>', apply:()=>tweenTo({d:172,h:12,la:36.4,yaw:-55,pitch:16})},
+    {text:'<p>Spin the hour to <b>18:00 (6:00 PM)</b> on June 21: the Sun is still well above the northwestern horizon ring, over an hour before sunset.</p>', apply:()=>tweenTo({d:172,h:18,la:36.4,yaw:-36,pitch:20})},
+    {text:'<p>Jump six months to the <b>winter solstice (December 21)</b> at <b>12:00 noon</b>. Now the Sun sits <b>−23.4° south</b> on the Tropic of Capricorn: most of its daily circle hangs beneath the teal horizon ring, leaving only <b>9.7 hours</b> of daylight and a low 30° noon Sun.</p>', apply:()=>tweenTo({d:355,h:12,la:36.4,yaw:-55,pitch:16})},
+    {text:'<p>Finally, carry the sphere north to <b>70°N (Tromsø, Norway)</b> on <b>June 21 at midnight (00:00)</b>. Notice the whole dashed summer circle now floats <em>entirely above</em> the teal horizon ring—the Sun grazes due north and never sets: <b>24 hours of daylight</b>.</p>', apply:()=>tweenTo({d:172,h:0,la:70,yaw:-36,pitch:20})}
+  ]
+});
+</script>
+</body>
+</html>

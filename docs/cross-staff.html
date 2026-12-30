@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cross-staff · Analog instruments</title>
+<link rel="stylesheet" href="instruments.css">
+<style>
+.stage svg{max-width:900px}
+.staff{fill:var(--wood);stroke:var(--wood-edge);stroke-width:1.8}
+.transom{fill:var(--wood);stroke:var(--brass);stroke-width:2.2;cursor:ew-resize}
+.collar{fill:var(--brass);stroke:var(--ink);stroke-width:1.2;cursor:ew-resize}
+.wedge{fill:var(--brass-tint);stroke:none}
+.ray-hor{stroke:var(--verdigris);stroke-width:2;stroke-dasharray:6 4}
+.ray-star{stroke:var(--red);stroke-width:2;stroke-dasharray:6 4}
+.sea{fill:var(--verdigris);opacity:.22}
+.sky-box{fill:var(--ink);opacity:.04;stroke:var(--rule)}
+.eye-ring{fill:var(--paper);stroke:var(--ink);stroke-width:2}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a href="index.html">Analog instruments</a><span>Sky and navigation</span></header>
+<h1>Cross-staff</h1>
+<p class="lede">Also called Jacob’s staff, carried aboard 16th-century ships before the sextant existed. Hold the left end to your cheekbone, rest the bottom of the sliding crosspiece (the transom) on the sea horizon, and drag the transom along the staff until its top edge touches the star. Read the altitude directly off the nonlinear cotangent scale engraved on the wood.</p>
+
+<div class="controls">
+  <label>Target altitude
+    <select id="target">
+      <option value="22">Low star · Trade winds (22°)</option>
+      <option value="38.5" selected>Polaris · Off the Azores (38.5°)</option>
+      <option value="54">Noon Sun · Mid-Atlantic (54°)</option>
+      <option value="68">High Sun · Near the Tropics (68°)</option>
+    </select>
+  </label>
+  <label>Transom size
+    <select id="transomSel">
+      <option value="8">Short transom (8″ · best 12°–35°)</option>
+      <option value="14" selected>Medium transom (14″ · best 22°–55°)</option>
+      <option value="22">Long transom (22″ · best 36°–75°)</option>
+    </select>
+  </label>
+  <button id="matchBtn">Slide to target</button>
+</div>
+<p class="hint" id="msg">Notice how the degree marks crowd together near your eye and stretch far apart down the staff. That is the cotangent curve: x = (h ÷ 2) ÷ tan(θ ÷ 2).</p>
+
+<div class="stage"><svg id="cs" class="wide" viewBox="0 0 900 470" role="img" aria-label="Cross-staff with sliding transom and sighting rays"></svg></div>
+
+<div class="readout">
+  <div><span>Staff reading (altitude θ)</span><b id="rAlt"></b></div>
+  <div><span>Transom distance from eye</span><b id="rPos"></b></div>
+  <div><span>Sighting check</span><b id="rCheck"></b></div>
+  <div><span>Transom span (h)</span><b id="rSpan"></b></div>
+</div>
+
+<div id="walk"></div>
+
+<section class="notes">
+  <h2>A ruler engraved with cotangents</h2>
+  <p>A cross-staff turns angle measurement into a single right triangle. Because the staff bisects the crosspiece of height <em>h</em>, the half-angle from the staff’s centerline to either tip satisfies tan(θ/2) = (h/2) / x. Solving for the distance <em>x</em> along the staff gives x = (h/2) · cot(θ/2). Near 90° the transom sits right beside your eye and one degree is barely a hairline wide; at 15° a single degree spans more than an inch of boxwood.</p>
+  <h2>Why mariners carried three crosspieces</h2>
+  <p>A single transom cannot cover the whole sky comfortably. Use a short transom for a high Sun and it slams almost into your nose; use a long transom for a low star and it slides right off the far end of a 36-inch staff. Real cross-staffs came with three or four crosspieces, each matched to its own scale carved along one of the four square faces of the staff.</p>
+  <h2>The catch: staring straight into the Sun</h2>
+  <p>Unlike a backstaff or sextant, sighting the Sun with a cross-staff forced the navigator to look directly into the glare while keeping one eye simultaneously on the horizon below—and resting the wood a quarter-inch too high or low on the cheekbone shifted every reading by half a degree (<em>ocular parallax</em>).</p>
+</section>
+</div>
+
+<script src="walkthrough.js"></script>
+<script>
+const NS='http://www.w3.org/2000/svg', svg=document.getElementById('cs');
+const el=(t,a,p=svg)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
+const $=id=>document.getElementById(id);
+const DEG=Math.PI/180, RAD=180/Math.PI, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+// Coordinate system:
+// Observer eye at (EX, EY) = (92, 345).
+// Horizon ray runs horizontally RIGHT from (EX, EY) along y = EY!
+// Wait: on a real cross-staff, the staff bisects the angle θ! So if the horizon is horizontal (0°),
+// the staff tilts UPWARD by θ/2 above horizontal, so the bottom tip of the transom sits ON the horizon ray (y = EY),
+// and the top tip of the transom sits ON the star ray at angle θ above horizontal!
+// That geometry is SO much more truthful and visually illuminating than keeping the staff flat!
+const EX=92, EY=348;
+const STAFF_IN=36;      // 36-inch staff
+const PX_PER_IN=12.2;   // 36 in -> 439 px
+const STAFF_PX=STAFF_IN*PX_PER_IN;
+
+// Scene backdrop
+el('rect',{x:16,y:16,width:868,height:438,rx:5,class:'sky-box'});
+el('rect',{x:16,y:EY,width:868,height:454-EY,class:'sea'});
+el('line',{x1:16,y1:EY,x2:884,y2:EY,stroke:'var(--verdigris)','stroke-width':1.5});
+el('text',{x:874,y:EY+18,'text-anchor':'end',style:'font-size:11.5px;fill:var(--verdigris);font-style:italic'},svg).textContent='Sea horizon (0°)';
+
+// Target star/Sun on the right arc (distance 690 px from eye)
+const targetG=el('g',{});
+const targetRay=el('line',{stroke:'var(--brass)','stroke-width':1.1,'stroke-dasharray':'3 5',opacity:.55},targetG);
+const targetGlow=el('circle',{r:14,fill:'var(--brass-tint)'},targetG);
+const targetDot=el('circle',{r:5.5,fill:'var(--brass)',stroke:'var(--ink)','stroke-width':1.2},targetG);
+const targetLbl=el('text',{class:'lab',style:'font-style:italic;fill:var(--brass)'},targetG);
+
+// Sighting wedge and rays (determined by current transom position!)
+const wedgeEl=el('polygon',{class:'wedge'});
+const rayHor=el('line',{class:'ray-hor'});
+const rayTop=el('line',{class:'ray-star'});
+
+// Rotating staff + transom group (pivots around Eye (EX, EY) at angle -theta/2!)
+const staffG=el('g',{});
+el('rect',{x:EX,y:EY-9,width:STAFF_PX,height:18,rx:2,class:'staff'},staffG);
+const ticksG=el('g',{},staffG);
+const transomG=el('g',{});
+const transomBar=el('rect',{class:'transom'},transomG);
+const transomCollar=el('rect',{class:'collar'},transomG);
+const transomHair=el('line',{class:'hair'},transomG);
+const transomHandle=el('circle',{r:9,class:'handle'},transomG);
+staffG.appendChild(transomG);
+
+// Eye icon at (EX, EY)
+el('circle',{cx:EX,cy:EY,r:13,class:'eye-ring'});
+el('circle',{cx:EX+3,cy:EY-1,r:4.5,fill:'var(--ink)'});
+el('text',{x:EX,y:EY+30,'text-anchor':'middle',class:'lab',style:'font-style:italic;fill:var(--ink-soft)'},svg).textContent='Eye';
+
+// State
+let targetAlt=38.5;
+let transomIn=14; // height h in inches
+let posIn=20.0;   // transom distance x along staff in inches (clamped 4..34.5)
+let drag=null;
+
+function altFromPos(xIn, hIn){
+  return 2*Math.atan((hIn/2)/xIn)*RAD;
+}
+function posFromAlt(altDeg, hIn){
+  return (hIn/2)/Math.tan(altDeg*DEG/2);
+}
+
+function drawStaffScale(){
+  ticksG.innerHTML='';
+  let d='';
+  const maxDeg=Math.floor(altFromPos(3.8,transomIn));
+  const minDeg=Math.ceil(altFromPos(STAFF_IN-1,transomIn));
+  let lastLabelX=9999;
+  for(let deg=minDeg;deg<=Math.min(88,maxDeg);deg++){
+    const xIn=posFromAlt(deg,transomIn);
+    if(xIn<3.5||xIn>STAFF_IN-0.8) continue;
+    const x=EX+xIn*PX_PER_IN;
+    const big=deg%10===0, med=deg%5===0;
+    const h=big?12:med?8:4.5;
+    d+=`M${x.toFixed(1)} ${EY-9}V${EY-9+h}`;
+    if((big||(med&&Math.abs(x-lastLabelX)>28)) && Math.abs(x-lastLabelX)>22){
+      el('text',{x,y:EY+7,'text-anchor':'middle',style:'font-size:9px;fill:var(--ink)'},ticksG).textContent=`${deg}°`;
+      lastLabelX=x;
+    }
+  }
+  el('path',{d,class:'tick'},ticksG);
+}
+
+function upd(){
+  posIn=clamp(posIn, 4.0, STAFF_IN-1.5);
+  const alt=altFromPos(posIn, transomIn);
+  const half=alt/2;
+  const xPx=EX+posIn*PX_PER_IN;
+  const hPx=transomIn*PX_PER_IN;
+
+  // Rotate staff by -half degrees around (EX, EY) so bottom tip sits right on y=EY!
+  staffG.setAttribute('transform',`rotate(${(-half).toFixed(3)} ${EX} ${EY})`);
+
+  // Transom perpendicular to staff at x=xPx, spanning EY - hPx/2 to EY + hPx/2
+  transomBar.setAttribute('x',xPx-7); transomBar.setAttribute('y',EY-hPx/2);
+  transomBar.setAttribute('width',14); transomBar.setAttribute('height',hPx); transomBar.setAttribute('rx',2);
+  transomCollar.setAttribute('x',xPx-11); transomCollar.setAttribute('y',EY-13);
+  transomCollar.setAttribute('width',22); transomCollar.setAttribute('height',26); transomCollar.setAttribute('rx',2);
+  transomHair.setAttribute('x1',xPx); transomHair.setAttribute('y1',EY-14);
+  transomHair.setAttribute('x2',xPx); transomHair.setAttribute('y2',EY+14);
+  transomHandle.setAttribute('cx',xPx); transomHandle.setAttribute('cy',EY-hPx/2-12);
+
+  // Sighting rays in global SVG coords
+  const rayLen=760;
+  const topX=EX+Math.cos(alt*DEG)*rayLen, topY=EY-Math.sin(alt*DEG)*rayLen;
+  const horX=EX+rayLen, horY=EY;
+  rayHor.setAttribute('x1',EX); rayHor.setAttribute('y1',EY); rayHor.setAttribute('x2',horX); rayHor.setAttribute('y2',horY);
+  rayTop.setAttribute('x1',EX); rayTop.setAttribute('y1',EY); rayTop.setAttribute('x2',topX); rayTop.setAttribute('y2',topY);
+  wedgeEl.setAttribute('points',`${EX},${EY} ${horX.toFixed(1)},${horY.toFixed(1)} ${topX.toFixed(1)},${topY.toFixed(1)}`);
+
+  // Target star/Sun placement (keep nicely inside viewBox!)
+  const maxR=Math.min(730, (EY-36)/Math.max(0.15,Math.sin(targetAlt*DEG)));
+  const tx=EX+Math.cos(targetAlt*DEG)*maxR, ty=EY-Math.sin(targetAlt*DEG)*maxR;
+  targetRay.setAttribute('x1',EX); targetRay.setAttribute('y1',EY); targetRay.setAttribute('x2',tx); targetRay.setAttribute('y2',ty);
+  targetGlow.setAttribute('cx',tx); targetGlow.setAttribute('cy',ty);
+  targetDot.setAttribute('cx',tx); targetDot.setAttribute('cy',ty);
+  targetLbl.setAttribute('x',tx+(tx>740?-12:12)); targetLbl.setAttribute('y',ty+4);
+  targetLbl.setAttribute('text-anchor',tx>740?'end':'start');
+  targetLbl.textContent=`Target (${targetAlt}°)`;
+
+  // Readouts
+  $('rAlt').textContent=`${alt.toFixed(1)}°`;
+  $('rPos').textContent=`${posIn.toFixed(1)} in / ${STAFF_IN} in`;
+  $('rSpan').textContent=`${transomIn} in`;
+  const diff=targetAlt-alt;
+  if(Math.abs(diff)<0.35) $('rCheck').textContent='Aligned on target ✓';
+  else if(diff>0) $('rCheck').textContent=`${diff.toFixed(1)}° too low (slide closer)`;
+  else $('rCheck').textContent=`${(-diff).toFixed(1)}° too high (slide farther)`;
+}
+
+// Drag transom along the tilted staff axis
+const pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())};
+function projAlongStaff(p){
+  const alt=altFromPos(posIn,transomIn), a=(alt/2)*DEG;
+  return ((p.x-EX)*Math.cos(a) - (p.y-EY)*Math.sin(a))/PX_PER_IN;
+}
+svg.addEventListener('pointerdown',e=>{
+  const p=pt(e);
+  drag={dx:projAlongStaff(p)-posIn};
+  svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener('pointermove',e=>{
+  if(!drag) return;
+  const p=pt(e);
+  // Direct distance from eye along horizontal projection keeps dragging smooth even as staff tilts!
+  const d=Math.hypot(p.x-EX, p.y-EY)/PX_PER_IN;
+  // Convert radial distance d to staff-centerline x: r = sqrt(x^2 + (h/2)^2) -> just use horizontal projection along current staff
+  const raw=projAlongStaff(p);
+  posIn=clamp(raw - drag.dx*0.15, 4.0, STAFF_IN-1.5);
+  upd();
+});
+const end=()=>{drag=null};
+svg.addEventListener('pointerup',end); svg.addEventListener('pointercancel',end);
+
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let twId=0;
+function tweenTo(x2, h2=transomIn, tAlt=targetAlt){
+  if(tAlt!==targetAlt){targetAlt=tAlt;$('target').value=String(tAlt)}
+  if(h2!==transomIn){transomIn=h2;$('transomSel').value=String(h2);drawStaffScale()}
+  const targetX=clamp(x2,4.0,STAFF_IN-1.5);
+  const my=++twId, x1=posIn, t0=performance.now(), D=reduce?0:650;
+  function step(t){
+    if(my!==twId) return;
+    const k=D?Math.min(1,(t-t0)/D):1, e=k<.5?2*k*k:1-((-2*k+2)**2)/2;
+    posIn=x1+(targetX-x1)*e; upd();
+    if(k<1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+$('target').addEventListener('change',e=>{targetAlt=+e.target.value;upd()});
+$('transomSel').addEventListener('change',e=>{transomIn=+e.target.value;drawStaffScale();upd()});
+$('matchBtn').addEventListener('click',()=>{
+  const ideal=posFromAlt(targetAlt,transomIn);
+  if(ideal<4.0) $('msg').textContent='Too close to your eye for this transom—switch to a longer transom for high angles.';
+  else if(ideal>STAFF_IN-1.5) $('msg').textContent='Off the far end of the staff—switch to a shorter transom for low angles.';
+  else $('msg').textContent=`Transom slid to ${ideal.toFixed(1)} inches from your eye, matching ${targetAlt}° cleanly.`;
+  tweenTo(ideal);
+});
+
+drawStaffScale();
+upd();
+
+walkthrough({
+  mount:'#walk',
+  title:'Sighting Polaris off the Azores',
+  scenario:'You are aboard a 16th-century caravel near the Azores. Polaris gleams through a break in the clouds at 38.5°. Slide the transom to take your latitude—then see why mariners needed multiple crosspieces.',
+  steps:[
+    {text:'<p>Start with the <b>14-inch medium transom</b> pushed near the far end of the staff (30 in). The sighting wedge between horizon and top tip is only <b>26.3°</b>—well below Polaris.</p>', apply:()=>tweenTo(30,14,38.5)},
+    {text:'<p>Slide the transom toward your eye while keeping its bottom edge resting on the sea horizon. As the triangle shortens, the upper red ray climbs smoothly toward Polaris.</p>', apply:()=>tweenTo(posFromAlt(38.5,14),14,38.5)},
+    {text:'<p>At <b>20.1 inches</b> along the staff, the top tip touches Polaris and the bottom tip touches the sea. Read the carved scale right beside the brass collar: <b>38.5°</b>—your latitude is 38.5° N.</p>', apply:()=>tweenTo(posFromAlt(38.5,14),14,38.5)},
+    {text:'<p>Now try sighting a <b>high tropical Sun (68°)</b> with the same 14-inch transom: you have to pull it to <b>10.4 inches</b>, where the cotangent marks crowd together so tightly that a small slip ruins the reading.</p>', apply:()=>tweenTo(posFromAlt(68,14),14,68)},
+    {text:'<p>Swap in the <b>22-inch long transom</b>: the exact same <b>68°</b> Sun now sits comfortably out at <b>16.3 inches</b>, where every degree mark is wide, crisp, and easy to read on a rolling deck.</p>', apply:()=>tweenTo(posFromAlt(68,22),22,68)}
+  ]
+});
+</script>
+</body>
+</html>

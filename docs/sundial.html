@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sundial · Analog instruments</title>
+<link rel="stylesheet" href="instruments.css">
+<style>
+.stage-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.85fr);gap:1rem;align-items:center}
+@media (max-width:780px){.stage-grid{grid-template-columns:1fr}}
+.dial-plate{fill:var(--wood);stroke:var(--ink);stroke-width:2}
+.dial-inner{fill:var(--paper);stroke:var(--brass);stroke-width:1.4}
+.hr-line{stroke:var(--ink);stroke-width:1.3}
+.half-line{stroke:var(--ink-soft);stroke-width:.8;stroke-dasharray:3 3;opacity:.65}
+.season-arc{fill:none;stroke:var(--verdigris);stroke-width:1.1;stroke-dasharray:4 4;opacity:.7}
+.eq-line{fill:none;stroke:var(--verdigris);stroke-width:1.3;opacity:.85}
+.shadow-poly{fill:var(--ink);opacity:.26;cursor:grab}
+.shadow-poly:active{cursor:grabbing}
+.shadow-edge{stroke:var(--red);stroke-width:2.2}
+.gnomon-top{fill:var(--brass);stroke:var(--ink);stroke-width:1.3}
+.gnomon-side{fill:var(--wood);stroke:var(--brass);stroke-width:2}
+.ray-sun{stroke:var(--red);stroke-width:1.6;stroke-dasharray:5 4}
+.hr-num{font-size:13px;fill:var(--ink);font-weight:500}
+.season-lab{font-size:9.5px;fill:var(--verdigris);font-style:italic}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a href="index.html">Analog instruments</a><span>Sky and navigation</span></header>
+<h1>Sundial</h1>
+<p class="lede">A horizontal garden sundial laid out for your latitude. Drag the shadow around the dial—or slide the time and date—to watch the gnomon’s shadow sweep across the uneven hour lines and grow short in summer and long in winter. Change the latitude and every engraved hour line recalculates automatically.</p>
+
+<div class="controls">
+  <label>Solar time <input id="hr" type="range" min="4.5" max="19.5" value="10.25" step="0.05" style="width:8.5rem"> <span id="hrLab" style="min-width:3.4rem;display:inline-block">10:15</span></label>
+  <label>Date <input id="day" type="range" min="1" max="365" value="172" style="width:8.5rem"> <span id="dayLab" style="min-width:4.4rem;display:inline-block">Jun 21</span></label>
+  <label>Latitude <input id="lat" type="range" min="15" max="65" value="36.4" step="0.2" style="width:7.5rem"> <span id="latLab" style="min-width:3.6rem;display:inline-block">36.4°N</span></label>
+  <button id="nowBtn">Now</button>
+  <button id="playBtn" aria-pressed="false">Animate day</button>
+</div>
+<p class="hint" id="msg">The red edge of the shadow tells apparent solar time. Notice that the hour lines bunch up near noon and fan out near morning and evening—especially at lower latitudes.</p>
+
+<div class="stage">
+  <div class="stage-grid">
+    <svg id="dial" viewBox="0 0 540 500" role="img" aria-label="Horizontal brass sundial laid out for your latitude"></svg>
+    <svg id="side" viewBox="0 0 320 340" role="img" aria-label="Side profile of the gnomon triangle and Sun elevation"></svg>
+  </div>
+</div>
+
+<div class="readout">
+  <div><span>Apparent solar time</span><b id="rSolar"></b></div>
+  <div><span>Equation of time</span><b id="rEoT"></b></div>
+  <div><span>Mean solar clock time</span><b id="rMean"></b></div>
+  <div><span>Sun altitude &amp; gnomon angle</span><b id="rAlt"></b></div>
+</div>
+
+<div id="walk"></div>
+
+<section class="notes">
+  <h2>Why the hour lines aren’t evenly spaced</h2>
+  <p>The Sun moves across the sky at a steady 15° per hour, yet on a horizontal dial the hour lines are crowded around noon and wide apart near 6 AM and 6 PM. That is the geometry of projecting a tilted 24-hour ring onto a flat garden stone: each hour line lies at angle <em>θ</em> from due north where tan(<em>θ</em>) = sin(latitude) × tan(15° × hours from noon). Drag the latitude slider toward the equator and watch the noon lines pinch together; drag it north toward the pole and they approach an even 15° clock face.</p>
+  <h2>The gnomon points at the Pole Star</h2>
+  <p>For the shadow’s direction to tell the same hour in June as in December, the sloping upper edge of the brass triangle (the <em>style</em>) must run parallel to Earth’s spin axis—tilted up from the horizontal plate by exactly your latitude (36.4° in Taos) and aimed due north.</p>
+  <h2>Solar time vs. watch time (Equation of Time)</h2>
+  <p>Because Earth’s orbit is slightly elliptical and its axis is tilted, the real Sun runs up to 16 minutes fast in early November and 14 minutes slow in mid-February compared with a steady mechanical clock. Adding the Equation of Time turns a sundial reading into mean solar time (and adjusting for your time zone’s meridian gives your wristwatch time).</p>
+</section>
+</div>
+
+<script src="walkthrough.js"></script>
+<script>
+const NS='http://www.w3.org/2000/svg', dial=document.getElementById('dial'), side=document.getElementById('side');
+const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
+const $=id=>document.getElementById(id);
+const DEG=Math.PI/180, RAD=180/Math.PI, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MDAYS=[31,28,31,30,31,30,31,31,30,31,30,31];
+const ROMAN={4:'IV',5:'V',6:'VI',7:'VII',8:'VIII',9:'IX',10:'X',11:'XI',12:'XII',13:'I',14:'II',15:'III',16:'IV',17:'V',18:'VI',19:'VII',20:'VIII'};
+
+function doyLabel(d){let r=Math.round(d); for(let m=0;m<12;m++){if(r<=MDAYS[m]) return `${MONTHS[m]} ${r}`; r-=MDAYS[m]} return 'Dec 31'}
+function fmtHM(h){const m=((Math.round(h*60)%1440)+1440)%1440; return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`}
+function solarDec(doy){return 23.439*Math.sin((2*Math.PI/365)*(doy-81))}
+function eqOfTimeMin(doy){
+  const B=(2*Math.PI/365)*(doy-81);
+  return 9.87*Math.sin(2*B)-7.53*Math.cos(B)-1.5*Math.sin(B); // apparent - mean (minutes)
+}
+
+// Horizontal dial plate center (CX, CY) = (270, 252), outer radius R = 228
+// Gnomon foot sits south of center so the northward shadow has plenty of room!
+const CX=270, CY=254, R=226, GX=270, GY=332;
+// Nodus (tip of gnomon) sits at height H_NOD above (GX, GY_TIP) where horizontal foot length = H_NOD / tan(lat)
+const H_NOD=76;
+
+el('circle',{cx:CX,cy:CY,r:R,class:'dial-plate'},dial);
+el('circle',{cx:CX,cy:CY,r:R-36,class:'dial-inner'},dial);
+// Compass letters neatly inside the inner dial circle
+el('text',{x:CX,y:CY-(R-50),'text-anchor':'middle',style:'font-size:10px;fill:var(--brass);font-weight:500'},dial).textContent='N';
+el('text',{x:CX,y:CY+(R-44),'text-anchor':'middle',style:'font-size:10px;fill:var(--brass);font-weight:500'},dial).textContent='S';
+el('text',{x:CX+(R-48),y:CY+4,'text-anchor':'middle',style:'font-size:10px;fill:var(--brass);font-weight:500'},dial).textContent='E';
+el('text',{x:CX-(R-48),y:CY+4,'text-anchor':'middle',style:'font-size:10px;fill:var(--brass);font-weight:500'},dial).textContent='W';
+
+const plateG=el('g',{},dial);
+const shadowG=el('g',{},dial);
+const gnomonG=el('g',{},dial);
+
+// Helper: shadow tip (x, y) on dial plane cast by nodus at (GX, GY - footLen, z=H_NOD)
+// Wait: let's keep the origin (GX, GY) as the southern root of the style (where the sloping edge meets the plate)!
+// Then the style runs due North (-y) at angle lat above the plate:
+// At horizontal distance L north of (GX, GY), its height is z = L * tan(lat).
+// Choose a fixed nodus height H_NOD = 68 px -> nodus sits horizontally north by L_nod = H_NOD / tan(lat), at (GX, GY - L_nod, z = H_NOD).
+// Wait: at low latitudes (15°), L_nod would be huge (250 px). Better: fix the gnomon base length L_base = 88 px!
+// Then nodus sits at (GX, GY - L_base, z = L_base * tan(lat)) — just like a real fixed-footprint sundial!
+const L_BASE=84;
+function sunAltAz(hr, dec, lat){
+  const H=(hr-12)*15*DEG, d=dec*DEG, p=lat*DEG;
+  const sinA=Math.sin(p)*Math.sin(d)+Math.cos(p)*Math.cos(d)*Math.cos(H);
+  const alt=Math.asin(clamp(sinA,-1,1))*RAD;
+  // Sun vector in local ENU (East=+x, North=+y_north, Up=+z):
+  // East = -cos(d)*sin(H), North = cos(p)*sin(d) - sin(p)*cos(d)*cos(H), Up = sinA
+  const sE=-Math.cos(d)*Math.sin(H);
+  const sN=Math.cos(p)*Math.sin(d)-Math.sin(p)*Math.cos(d)*Math.cos(H);
+  const sU=sinA;
+  return {alt, sE, sN, sU};
+}
+function shadowTip(hr, dec, lat){
+  const s=sunAltAz(hr,dec,lat);
+  if(s.sU<=0.02) return null;
+  const h=L_BASE*Math.tan(lat*DEG); // nodus height above (GX, GY - L_BASE)
+  // Shadow falls OPPOSITE Sun vector: dx_E = -h * (sE / sU), dy_N = -h * (sN / sU)
+  // SVG +x is East, SVG -y is North!
+  const nx=GX, ny=GY-L_BASE;
+  const sx=nx - h*(s.sE/s.sU);
+  const sy=ny + h*(s.sN/s.sU); // wait: +dy_N means north -> smaller SVG y! So sy = ny - dy_N = ny - (-h*sN/sU) = ny + h*sN/sU!
+  // Let's verify at noon (H=0, sE=0, dec=0, lat=36.4): sN = -sin(p) < 0 (Sun is in the South!).
+  // Then sy = ny + h * (-sin(p)/cos(p)) = ny - h * tan(p) < ny -> shadow falls NORTH (-y)! EXACT!!
+  return {x:sx, y:sy, alt:s.alt};
+}
+
+// Clip path for inner dial face
+const defs=el('defs',{},dial);
+const cp=el('clipPath',{id:'dialClip'},defs);
+el('circle',{cx:CX,cy:CY,r:R-36},cp);
+const innerCurvesG=el('g',{'clip-path':'url(#dialClip)'},plateG);
+const linesG=el('g',{},plateG);
+
+// Side profile SVG elements
+const sideG=el('g',{},side);
+
+function drawDialLayout(lat){
+  linesG.innerHTML=''; innerCurvesG.innerHTML='';
+  const sinP=Math.sin(lat*DEG);
+  // Hour lines from 4 AM to 8 PM
+  for(let h=4;h<=20;h+=0.5){
+    const isInt=h%1===0;
+    const H=(h-12)*15;
+    // Dial angle theta from due North (-y), + clockwise (East):
+    // For |H| < 90°: atan(sinP * tan(H)); use atan2(sinP * sin(H), cos(H)) so 6 AM (-90°) & 6 PM (+90°) and beyond work smoothly!
+    const theta=Math.atan2(sinP*Math.sin(H*DEG), Math.cos(H*DEG));
+    // Ray from (GX, GY) in direction (sin(theta), -cos(theta)) until intersecting circle (CX, CY, R-36) and (CX, CY, R)
+    const dx=Math.sin(theta), dy=-Math.cos(theta);
+    const hit=rad=>{
+      // Solve |(GX+t*dx-CX)^2 + (GY+t*dy-CY)^2| = rad^2 for t > 0
+      const ox=GX-CX, oy=GY-CY;
+      const b=2*(ox*dx+oy*dy), c=ox*ox+oy*oy-rad*rad;
+      const disc=b*b-4*c; if(disc<0) return null;
+      const t=(-b+Math.sqrt(disc))/2;
+      return t>0?{x:GX+t*dx,y:GY+t*dy,t}:null;
+    };
+    const pIn=hit(R-36), pOut=hit(R-4), pLab=hit(R-18);
+    if(!pIn) continue;
+    el('line',{x1:GX,y1:GY,x2:pIn.x,y2:pIn.y,class:isInt?'hr-line':'half-line'},linesG);
+    if(isInt && pLab && ROMAN[h]){
+      el('text',{x:pLab.x,y:pLab.y+5,'text-anchor':'middle',class:'hr-num'},linesG).textContent=ROMAN[h];
+    }
+  }
+
+  // Seasonal nodus-shadow curves (Summer solstice +23.44°, Equinox 0°, Winter solstice -23.44°)
+  for(const [dec,cls,lbl] of [[23.44,'season-arc','Jun 21'],[0,'eq-line','Equinox'],[-23.44,'season-arc','Dec 21']]){
+    let pts=[];
+    for(let h=4;h<=20;h+=0.15){
+      const p=shadowTip(h,dec,lat);
+      if(p && Math.hypot(p.x-CX,p.y-CY)<R-20) pts.push(`${p.x.toFixed(1)},${p.y.toFixed(1)}`);
+    }
+    if(pts.length>2){
+      el('polyline',{points:pts.join(' '),class:cls},innerCurvesG);
+      const mid=shadowTip(12,dec,lat);
+      if(mid && Math.hypot(mid.x-CX,mid.y-CY)<R-42){
+        el('text',{x:mid.x+6,y:mid.y-4,class:'season-lab'},innerCurvesG).textContent=lbl;
+      }
+    }
+  }
+}
+
+// State
+let hr=10.25, doy=172, lat=36.4, drag=false, playing=false;
+
+function upd(){
+  const dec=solarDec(doy);
+  const eot=eqOfTimeMin(doy);
+  const meanHr=hr - eot/60; // mean = apparent - EoT
+  const s=sunAltAz(hr,dec,lat);
+
+  $('hr').value=hr.toFixed(2); $('hrLab').textContent=fmtHM(hr);
+  $('day').value=doy; $('dayLab').textContent=doyLabel(doy);
+  $('lat').value=lat.toFixed(1); $('latLab').textContent=`${lat.toFixed(1)}°N`;
+
+  $('rSolar').textContent=s.alt>0?fmtHM(hr):`${fmtHM(hr)} (night)`;
+  const sign=eot>=0?'+':'−';
+  $('rEoT').textContent=`${sign}${Math.abs(eot).toFixed(1)} min`;
+  $('rMean').textContent=fmtHM(meanHr);
+  $('rAlt').textContent=`${s.alt>0?s.alt.toFixed(1)+'°':'Below horizon'} · gnomon ${lat.toFixed(1)}°`;
+
+  // Draw shadow on horizontal plate
+  shadowG.innerHTML=''; gnomonG.innerHTML='';
+  if(s.alt>0.5){
+    const tip=shadowTip(hr,dec,lat);
+    if(tip){
+      // Clamp line for drawing onto plate rim while preserving exact direction from (GX, GY)
+      const dx=tip.x-GX, dy=tip.y-GY, len=Math.hypot(dx,dy);
+      const ux=dx/len, uy=dy/len;
+      // Extend edge cleanly to inner dial circle if tip falls beyond it
+      const ox=GX-CX, oy=GY-CY, b=2*(ox*ux+oy*uy), c=ox*ox+oy*oy-(R-36)*(R-36);
+      const tRim=(-b+Math.sqrt(Math.max(0,b*b-4*c)))/2;
+      const tDraw=Math.min(len, tRim);
+      const ex=GX+ux*tDraw, ey=GY+uy*tDraw;
+      // Triangle shadow: (GX,GY) -> (GX, GY-L_BASE) -> (ex, ey)
+      el('polygon',{points:`${GX},${GY} ${GX},${GY-L_BASE} ${ex.toFixed(1)},${ey.toFixed(1)}`,class:'shadow-poly'},shadowG);
+      el('line',{x1:GX,y1:GY,x2:GX+ux*tRim,y2:GY+uy*tRim,class:'shadow-edge'},shadowG);
+      if(len<tRim) el('circle',{cx:tip.x,cy:tip.y,r:4.5,fill:'var(--red)'},shadowG);
+      el('circle',{cx:GX+ux*(tRim-10),cy:GY+uy*(tRim-10),r:8,class:'handle'},shadowG);
+    }
+  } else {
+    el('text',{x:CX,y:CY-40,'text-anchor':'middle',class:'lab',style:'font-style:italic;fill:var(--ink-soft)'},shadowG).textContent='Sun below horizon — no shadow';
+  }
+  // Top-down brass gnomon blade (pointing due North from GX, GY)
+  el('rect',{x:GX-3,y:GY-L_BASE,width:6,height:L_BASE,rx:2,class:'gnomon-top'},gnomonG);
+  el('circle',{cx:GX,cy:GY,r:4.5,fill:'var(--ink)'},gnomonG);
+
+  // Draw side profile (gnomon triangle + noon/current elevation)
+  sideG.innerHTML='';
+  const baseY=265, gLeft=84, gLen=115, gH=gLen*Math.tan(lat*DEG);
+  el('rect',{x:16,y:16,width:288,height:308,rx:5,fill:'var(--paper)',stroke:'var(--rule)'},sideG);
+  // Horizontal dial plate edge
+  el('line',{x1:34,y1:baseY,x2:286,y2:baseY,stroke:'var(--ink)','stroke-width':3},sideG);
+  el('text',{x:42,y:baseY+18,style:'font-size:10.5px;fill:var(--ink-soft)'},sideG).textContent='South';
+  el('text',{x:278,y:baseY+18,'text-anchor':'end',style:'font-size:10.5px;fill:var(--ink-soft)'},sideG).textContent='North →';
+  // Gnomon brass triangle (right angle at North end)
+  const gTopX=gLeft+gLen, gTopY=baseY-Math.min(185,gH);
+  el('polygon',{points:`${gLeft},${baseY} ${gTopX},${baseY} ${gTopX},${gTopY.toFixed(1)}`,class:'gnomon-side'},sideG);
+  // Angle arc for latitude
+  const ar=34;
+  el('path',{d:`M${gLeft+ar} ${baseY} A${ar} ${ar} 0 0 0 ${(gLeft+ar*Math.cos(lat*DEG)).toFixed(1)} ${(baseY-ar*Math.sin(lat*DEG)).toFixed(1)}`,fill:'none',stroke:'var(--verdigris)','stroke-width':1.6},sideG);
+  el('text',{x:gLeft+ar+6,y:baseY-8,style:'font-size:11px;fill:var(--verdigris);font-weight:500'},sideG).textContent=`${lat.toFixed(1)}°`;
+  el('text',{x:gLeft+gLen/2-12,y:gTopY-10,'text-anchor':'middle',style:'font-size:10.5px;fill:var(--brass);font-style:italic'},sideG).textContent='To Polaris ↗';
+
+  // Current Sun elevation ray across the gnomon tip
+  if(s.alt>1){
+    const a=s.alt*DEG;
+    const sunX=gTopX-Math.cos(a)*110, sunY=gTopY-Math.sin(a)*110;
+    const shLen=(baseY-gTopY)/Math.tan(a);
+    const shEndX=Math.min(286, gTopX+shLen);
+    el('line',{x1:Math.max(24,sunX),y1:Math.max(24,sunY),x2:shEndX,y2:baseY,class:'ray-sun'},sideG);
+    el('line',{x1:gLeft,y1:baseY,x2:shEndX,y2:baseY,stroke:'var(--ink)','stroke-width':5,opacity:.32},sideG);
+    if(sunX>24&&sunY>24){
+      el('circle',{cx:sunX,cy:sunY,r:7,fill:'var(--red)'},sideG);
+      el('text',{x:sunX,y:sunY-12,'text-anchor':'middle',style:'font-size:10px;fill:var(--red)'},sideG).textContent=`Sun ${s.alt.toFixed(0)}°`;
+    }
+  }
+  el('text',{x:160,y:40,'text-anchor':'middle',style:'font-size:12px;fill:var(--ink-soft);font-style:italic'},sideG).textContent='Gnomon profile (style = latitude)';
+}
+
+// Drag directly on horizontal dial to move solar time!
+const pt=e=>{const p=dial.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(dial.getScreenCTM().inverse())};
+function setFromDial(p){
+  const theta=Math.atan2(p.x-GX, GY-p.y); // angle from due North (-y), + East
+  // Invert tan(theta) = sin(lat) * tan(H) -> tan(H) = tan(theta)/sin(lat)
+  const H=Math.atan2(Math.sin(theta), Math.cos(theta)*Math.sin(lat*DEG))*RAD;
+  hr=clamp(12+H/15, 4.5, 19.5);
+  upd();
+}
+dial.addEventListener('pointerdown',e=>{
+  if(playing){playing=false;$('playBtn').setAttribute('aria-pressed','false')}
+  drag=true; dial.setPointerCapture(e.pointerId); setFromDial(pt(e));
+});
+dial.addEventListener('pointermove',e=>{if(drag) setFromDial(pt(e))});
+const end=()=>{drag=false};
+dial.addEventListener('pointerup',end); dial.addEventListener('pointercancel',end);
+
+$('hr').addEventListener('input',e=>{hr=+e.target.value;upd()});
+$('day').addEventListener('input',e=>{doy=+e.target.value;upd()});
+$('lat').addEventListener('input',e=>{lat=+e.target.value;drawDialLayout(lat);upd()});
+$('nowBtn').addEventListener('click',()=>{
+  const n=new Date(), start=new Date(n.getFullYear(),0,0);
+  doy=clamp(Math.floor((n-start)/86400000),1,365);
+  hr=clamp(n.getHours()+n.getMinutes()/60,4.5,19.5);
+  upd();
+});
+
+let lastT=0;
+$('playBtn').addEventListener('click',()=>{
+  playing=!playing;
+  $('playBtn').setAttribute('aria-pressed',String(playing));
+  if(playing) requestAnimationFrame(stepDay);
+});
+function stepDay(t){
+  if(!playing){lastT=0;return}
+  if(lastT){
+    const dt=Math.min(0.1,(t-lastT)/1000);
+    hr+=dt*1.8; if(hr>19.5) hr=4.5;
+    upd();
+  }
+  lastT=t;
+  requestAnimationFrame(stepDay);
+}
+
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let twId=0;
+function tweenTo({h=hr, d=doy, la=lat}){
+  if(playing){playing=false;$('playBtn').setAttribute('aria-pressed','false')}
+  const my=++twId, h0=hr, d0=doy, l0=lat, t0=performance.now(), D=reduce?0:700;
+  function step(t){
+    if(my!==twId) return;
+    const k=D?Math.min(1,(t-t0)/D):1, e=k<.5?2*k*k:1-((-2*k+2)**2)/2;
+    hr=h0+(h-h0)*e; doy=Math.round(d0+(d-d0)*e);
+    const nLat=l0+(la-l0)*e;
+    if(Math.abs(nLat-lat)>0.05){lat=nLat;drawDialLayout(lat)} else lat=nLat;
+    upd();
+    if(k<1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+drawDialLayout(lat);
+upd();
+
+walkthrough({
+  mount:'#walk',
+  title:'A horizontal sundial for Taos (36.4°N)',
+  scenario:'You are laying out a brass sundial for a courtyard in Taos. Watch how latitude sets the gnomon and hour lines, how the shadow shortens and lengthens with the seasons, and why solar noon drifts from your watch.',
+  steps:[
+    {text:'<p>Start at <b>Taos (36.4°N)</b> on the <b>summer solstice (June 21)</b> at <b>12:00 solar noon</b>. The gnomon triangle is cut to <b>36.4°</b>—matching Taos’s latitude—and the noon shadow is tiny because the summer Sun stands 77° high.</p>', apply:()=>tweenTo({h:12,d:172,la:36.4})},
+    {text:'<p>Keep the clock at <b>12:00 noon</b> and jump to the <b>winter solstice (December 21)</b>. The shadow points along the exact same XII line, but stretches nearly to the northern rim of the stone along the Dec 21 curve.</p>', apply:()=>tweenTo({h:12,d:355,la:36.4})},
+    {text:'<p>Now slide the date to <b>November 3</b> at <b>12:00 solar noon</b>. The Equation of Time peaks at <b>+16.3 minutes</b>: the real Sun crosses due south more than 16 minutes ahead of a steady mean clock (11:44 mean time).</p>', apply:()=>tweenTo({h:12,d:307,la:36.4})},
+    {text:'<p>Sweep to <b>15:00 (3:00 PM)</b> on the equinox. Notice how the shadow tip sits right on the straight teal <b>Equinox</b> line—on March 21 and September 21, the shadow tip traces a perfectly straight west-to-east line all day.</p>', apply:()=>tweenTo({h:15,d:80,la:36.4})},
+    {text:'<p>Finally, carry the dial north to <b>60°N (Oslo)</b>: the gnomon stands steeply at 60°, and the hour lines spread out much more evenly—because closer to the pole, a flat stone lies nearly parallel to the equator.</p>', apply:()=>tweenTo({h:15,d:80,la:60})}
+  ]
+});
+</script>
+</body>
+</html>

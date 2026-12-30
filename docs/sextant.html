@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sextant · Analog instruments</title>
+<link rel="stylesheet" href="instruments.css">
+<style>
+.stage-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:1rem;align-items:center}
+@media (max-width:780px){.stage-grid{grid-template-columns:1fr}}
+.frame-brass{fill:var(--wood);stroke:var(--brass);stroke-width:2.5}
+.arc-band{fill:var(--paper);stroke:var(--ink);stroke-width:1.6}
+.arm{fill:var(--wood);stroke:var(--brass);stroke-width:2;cursor:grab}
+.arm:active{cursor:grabbing}
+.mirror{stroke:var(--verdigris);stroke-width:4;stroke-linecap:round}
+.mirror-back{stroke:var(--ink);stroke-width:2;stroke-linecap:round}
+.ray-sun{stroke:var(--red);stroke-width:2;fill:none;stroke-dasharray:6 4}
+.ray-hor{stroke:var(--verdigris);stroke-width:1.8;fill:none;stroke-dasharray:4 4}
+.scope-wrap{position:relative}
+.scope-wrap video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;opacity:.45;display:none}
+.ep-frame{fill:none;stroke:var(--ink);stroke-width:6}
+.ep-sea{fill:var(--verdigris);opacity:.38}
+.ep-sky{fill:var(--paper)}
+.ep-split{stroke:var(--ink-soft);stroke-width:1.5;stroke-dasharray:3 3}
+.ep-hor{stroke:var(--ink);stroke-width:2}
+.ep-sun{fill:var(--red)}
+.ep-sun-glow{fill:var(--red);opacity:.22}
+.drum-box{display:inline-flex;align-items:center;gap:.4rem}
+.cam-note{font-size:.9rem;color:var(--ink-soft);font-style:italic}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a href="index.html">Analog instruments</a><span>Sky and navigation</span></header>
+<h1>Sextant</h1>
+<p class="lede">Measures the altitude of the Sun or a star above the sea horizon by double reflection. Drag the brass index arm—or turn the micrometer drum—until the reflected body in the right-hand telescope eyepiece just kisses the horizon line. On a phone, you can also tilt to sight using its motion sensor and camera.</p>
+
+<div class="controls">
+  <label>Target sight
+    <select id="target">
+      <option value="53.6|0">Noon Sun · Equinox at 36.4°N (53.6°)</option>
+      <option value="77.0|23.44">Noon Sun · Summer Solstice at 36.4°N (77.0°)</option>
+      <option value="30.2|-23.44">Noon Sun · Winter Solstice at 36.4°N (30.2°)</option>
+      <option value="36.4|90">Polaris · North Star at 36.4°N (36.4°)</option>
+      <option value="41.25|11.5">Mystery noon sight (declination +11.5°)</option>
+    </select>
+  </label>
+  <label class="drum-box">Fine drum <input id="fine" type="range" min="-180" max="180" value="0" step="1" style="width:7.5rem"></label>
+  <button id="sensorBtn" aria-pressed="false">Use phone tilt &amp; camera</button>
+</div>
+<p class="hint" id="msg">Watch the red ray: swinging the index arm by half the altitude rotates the reflected image by the full angle—that is why a 60° brass arc measures up to 120°.</p>
+
+<div class="stage">
+  <div class="stage-grid">
+    <svg id="sex" viewBox="0 0 540 480" role="img" aria-label="Brass marine sextant with double-reflection light rays"></svg>
+    <div class="scope-wrap">
+      <video id="cam" autoplay playsinline muted></video>
+      <svg id="eye" viewBox="0 0 340 340" role="img" aria-label="Split-mirror telescope eyepiece view"></svg>
+    </div>
+  </div>
+</div>
+
+<div class="readout">
+  <div><span>Index arm turn (θ ÷ 2)</span><b id="rArm"></b></div>
+  <div><span>Sextant reading (θ)</span><b id="rRead"></b></div>
+  <div><span>Eyepiece alignment</span><b id="rAlign"></b></div>
+  <div><span>Derived latitude</span><b id="rLat"></b></div>
+</div>
+
+<div id="walk"></div>
+
+<section class="notes">
+  <h2>Why a sixth of a circle measures 120°</h2>
+  <p>A sextant’s brass frame spans only 60°—one sixth of a circle, hence its name. Yet the scale reads from 0° to 120°. When a mirror turns through an angle α, the reflected ray turns through 2α. Turning the index arm 30° brings down a star sitting 60° above the horizon. The compact frame stays rigid and light enough to hold steady on a pitching deck.</p>
+  <h2>The split-mirror trick</h2>
+  <p>Look through the telescope and you see two halves side by side: the left half looks straight through clear glass at the sea horizon, while the right half shows the silvered mirror reflecting the index mirror above. Because both the horizon and the star move together when the ship rolls, you only need to judge the instant the Sun’s lower rim kisses the sea line—an accuracy of one arcminute (about one nautical mile of latitude).</p>
+  <h2>From noon altitude to latitude</h2>
+  <p>At local noon, the Sun crosses due south. Its zenith distance is 90° minus its measured altitude. Add the Sun’s declination for that date (0° at the equinoxes, +23.4° in June, −23.4° in December) and you have your latitude north of the equator. For Polaris, the altitude itself is already your latitude.</p>
+</section>
+</div>
+
+<script src="walkthrough.js"></script>
+<script>
+const NS='http://www.w3.org/2000/svg', sex=document.getElementById('sex'), eye=document.getElementById('eye');
+const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
+const $=id=>document.getElementById(id);
+const DEG=Math.PI/180, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+// Sextant pivot at (270, 92); arc radius 310 spanning 60° downward (left -30° to right +30° from vertical down)
+const PX=270, PY=92, R=315;
+// Angle mapping: reading theta in [0,120] -> mechanical arm angle alpha = theta/2 in [0,60]
+// Zero index sits at right side (+30° from straight down, i.e., screen angle +60° from +x -> wait:
+// Let's place 0° on the right (+28° from straight down) and 120° on the left (-32° from straight down), matching real right-handed sextants!
+const A0=28; // degrees right of straight down for 0° reading
+const armScreenAng=theta=>(A0 - theta/2)*DEG; // radians, 0 = straight down (+y), + = right (+x)
+const arcPt=(theta,r=R)=>{const a=armScreenAng(theta); return {x:PX+r*Math.sin(a), y:PY+r*Math.cos(a)}};
+
+// Draw frame struts & arc
+const p0=arcPt(-4,R), p1=arcPt(124,R), p0i=arcPt(-4,R-38), p1i=arcPt(124,R-38);
+const p0m=arcPt(60,R-38);
+el('path',{d:`M${PX} ${PY} L${p0i.x.toFixed(1)} ${p0i.y.toFixed(1)} M${PX} ${PY} L${p1i.x.toFixed(1)} ${p1i.y.toFixed(1)} M${PX} ${PY} L${p0m.x.toFixed(1)} ${p0m.y.toFixed(1)}`,stroke:'var(--brass)','stroke-width':10,'stroke-linecap':'round'},sex);
+// Cross brace
+const brL=arcPt(108,R*0.58), brR=arcPt(12,R*0.58);
+el('line',{x1:brL.x,y1:brL.y,x2:brR.x,y2:brR.y,stroke:'var(--brass)','stroke-width':7,'stroke-linecap':'round'},sex);
+// Brass arc body
+const arcPath=(rOut,rIn,aStart,aEnd)=>{
+  const s1=arcPt(aStart,rOut), e1=arcPt(aEnd,rOut), s2=arcPt(aEnd,rIn), e2=arcPt(aStart,rIn);
+  return `M${s1.x.toFixed(1)} ${s1.y.toFixed(1)} A${rOut} ${rOut} 0 0 1 ${e1.x.toFixed(1)} ${e1.y.toFixed(1)} L${s2.x.toFixed(1)} ${s2.y.toFixed(1)} A${rIn} ${rIn} 0 0 0 ${e2.x.toFixed(1)} ${e2.y.toFixed(1)} Z`;
+};
+el('path',{d:arcPath(R+6,R-36,-4,124),class:'arc-band'},sex);
+
+// Degree ticks 0..120
+let td='';
+for(let deg=0;deg<=120;deg+=1){
+  const big=deg%10===0, med=deg%5===0;
+  const r1=R-34, r2=r1+(big?16:med?11:6);
+  const q1=arcPt(deg,r1), q2=arcPt(deg,r2);
+  td+=`M${q1.x.toFixed(1)} ${q1.y.toFixed(1)}L${q2.x.toFixed(1)} ${q2.y.toFixed(1)}`;
+  if(big){
+    const ql=arcPt(deg,r1+26);
+    el('text',{x:ql.x,y:ql.y+4,'text-anchor':'middle',class:'lab',style:'font-size:11px'},sex).textContent=`${deg}°`;
+  }
+}
+el('path',{d:td,class:'tick'},sex);
+
+// Horizon mirror (fixed on left strut) & Telescope (fixed on right strut, aiming left horizontally!)
+const HX=174, HY=208; // Horizon mirror center
+const TX=380, TY=208; // Telescope eyepiece on right, aiming left toward horizon mirror & sea!
+// Telescope tube
+el('rect',{x:316,y:HY-13,width:96,height:26,rx:4,fill:'var(--ink)',stroke:'var(--brass)','stroke-width':2},sex);
+el('rect',{x:410,y:HY-9,width:22,height:18,rx:2,fill:'var(--brass)'},sex);
+el('text',{x:374,y:HY-20,'text-anchor':'middle',class:'lab',style:'font-style:italic;fill:var(--ink-soft)'},sex).textContent='Telescope';
+
+// Horizon mirror orientation: bisects horizontal line (to telescope) and line from index pivot (PX,PY) to (HX,HY)
+const vPtoH=Math.atan2(HY-PY, HX-PX); // angle from pivot to horizon mirror
+// Ray goes P -> H (angle vPtoH) then reflects horizontally to T (angle 0).
+// Mirror surface is parallel to the angle bisector of incoming (-vPtoH? Wait: incoming direction is (PX-HX, PY-HY), outgoing is (+1,0))
+const dirToP=Math.atan2(PY-HY, PX-HX); // ~ -50°
+const hMirAng=(dirToP + 0)/2 + Math.PI/2; // Wait: normal is along bisector of (dirToP) and (0), so mirror tangent is bisector + 90°!
+const hMirTan=dirToP/2 + Math.PI/2;
+el('line',{x1:HX-Math.cos(hMirTan)*20,y1:HY-Math.sin(hMirTan)*20,x2:HX+Math.cos(hMirTan)*20,y2:HY+Math.sin(hMirTan)*20,class:'mirror'},sex);
+el('text',{x:HX-24,y:HY+30,'text-anchor':'end',class:'lab',style:'font-style:italic;fill:var(--verdigris)'},sex).textContent='Horizon glass';
+
+// Light ray layers
+const rayHor=el('line',{x1:26,y1:HY,x2:316,y2:HY,class:'ray-hor'},sex);
+el('text',{x:30,y:HY-8,class:'lab',style:'fill:var(--verdigris);font-style:italic'},sex).textContent='To horizon';
+const rayIn=el('line',{class:'ray-sun'},sex);
+const rayBounce=el('line',{x1:PX,y1:PY,x2:HX,y2:HY,class:'ray-sun'},sex);
+const rayOut=el('line',{x1:HX,y1:HY,x2:316,y2:HY,class:'ray-sun'},sex);
+const skyBodyDot=el('circle',{r:8,fill:'var(--red)',stroke:'var(--paper)','stroke-width':2},sex);
+const skyBodyLbl=el('text',{class:'lab lab-red',style:'font-style:italic'},sex);
+
+// Movable index arm group
+const armG=el('g',{},sex);
+const armBody=el('path',{class:'arm'},armG);
+const armHair=el('line',{class:'hair'},armG);
+const armHandle=el('circle',{r:11,class:'handle'},armG);
+const idxMir=el('line',{class:'mirror'},armG);
+el('circle',{cx:PX,cy:PY,r:10,fill:'var(--brass)',stroke:'var(--ink)','stroke-width':1.5},armG);
+
+// ---- Eyepiece SVG ----
+const EC=170, ER=148;
+const eDefs=el('defs',{},eye);
+const eClip=el('clipPath',{id:'epClip'},eDefs);
+el('circle',{cx:EC,cy:EC,r:ER},eClip);
+const rClip=el('clipPath',{id:'epRight'},eDefs);
+el('rect',{x:EC,y:EC-ER,width:ER,height:ER*2},rClip);
+
+const epG=el('g',{'clip-path':'url(#epClip)'},eye);
+el('rect',{x:0,y:0,width:340,height:340,class:'ep-sky'},epG);
+// Left half: clear glass horizon (sea below EC)
+const seaRect=el('rect',{x:0,y:EC,width:EC,height:ER+40,class:'ep-sea'},epG);
+const horLine=el('line',{x1:0,y1:EC,x2:340,y2:EC,class:'ep-hor'},epG);
+// Right half: silvered mirror sky & reflected Sun/Star
+const mirG=el('g',{'clip-path':'url(#epRight)'},epG);
+el('rect',{x:EC,y:0,width:ER+20,height:340,fill:'var(--ink)',opacity:.09},mirG);
+const epGlow=el('circle',{cx:EC+66,cy:EC,r:26,class:'ep-sun-glow'},mirG);
+const epSun=el('circle',{cx:EC+66,cy:EC,r:15,class:'ep-sun'},mirG);
+const epRimMark=el('line',{x1:EC+42,y1:EC,x2:EC+90,y2:EC,stroke:'var(--red)','stroke-width':1,opacity:.6},mirG);
+
+el('line',{x1:EC,y1:EC-ER,x2:EC,y2:EC+ER,class:'ep-split'},epG);
+el('text',{x:EC-70,y:EC-110,'text-anchor':'middle',class:'lab',style:'font-style:italic;fill:var(--ink-soft)'},epG).textContent='Clear glass';
+el('text',{x:EC+70,y:EC-110,'text-anchor':'middle',class:'lab',style:'font-style:italic;fill:var(--verdigris)'},epG).textContent='Mirror';
+el('text',{x:EC-70,y:EC+18,'text-anchor':'middle',class:'lab',style:'fill:var(--verdigris)'},epG).textContent='Sea horizon';
+el('circle',{cx:EC,cy:EC,r:ER,class:'ep-frame'},eye);
+
+// State
+let reading=38.0; // degrees (0..120)
+let targetAlt=53.6, targetDec=0;
+let drag=false, sensorOn=false, camStream=null;
+
+function fmtDM(deg){
+  const sign=deg<0?'−':''; const a=Math.abs(deg);
+  let d=Math.floor(a), m=Math.round((a-d)*60);
+  if(m===60){d++;m=0}
+  return `${sign}${d}° ${String(m).padStart(2,'0')}′`;
+}
+
+function upd(){
+  reading=clamp(reading,0,120);
+  const pEnd=arcPt(reading,R+18);
+  const pIn=arcPt(reading,R-38);
+  const a=armScreenAng(reading);
+  const nx=Math.cos(a), ny=-Math.sin(a); // perpendicular to arm
+  // Brass index arm bar
+  const wTop=9, wBot=13;
+  armBody.setAttribute('d',`M${(PX-nx*wTop).toFixed(1)} ${(PY-ny*wTop).toFixed(1)} L${(pEnd.x-nx*wBot).toFixed(1)} ${(pEnd.y-ny*wBot).toFixed(1)} L${(pEnd.x+nx*wBot).toFixed(1)} ${(pEnd.y+ny*wBot).toFixed(1)} L${(PX+nx*wTop).toFixed(1)} ${(PY+ny*wTop).toFixed(1)} Z`);
+  armHair.setAttribute('x1',PX); armHair.setAttribute('y1',PY);
+  armHair.setAttribute('x2',pIn.x); armHair.setAttribute('y2',pIn.y);
+  armHandle.setAttribute('cx',pEnd.x); armHandle.setAttribute('cy',pEnd.y);
+
+  // Index mirror parallel to horizon mirror at reading=0, rotates clockwise by reading/2 as arm moves left
+  const iMirTan=hMirTan + (reading/2)*DEG;
+  idxMir.setAttribute('x1',PX-Math.cos(iMirTan)*22); idxMir.setAttribute('y1',PY-Math.sin(iMirTan)*22);
+  idxMir.setAttribute('x2',PX+Math.cos(iMirTan)*22); idxMir.setAttribute('y2',PY+Math.sin(iMirTan)*22);
+
+  // Incoming ray from celestial body at altitude `reading` above horizon (horizon is left = 180°, so sky altitude theta is angle (180° + theta) -> up-left!)
+  const rayAng=(180+reading)*DEG;
+  const rx=PX+Math.cos(rayAng)*155, ry=PY+Math.sin(rayAng)*155;
+  rayIn.setAttribute('x1',rx); rayIn.setAttribute('y1',ry);
+  rayIn.setAttribute('x2',PX); rayIn.setAttribute('y2',PY);
+  skyBodyDot.setAttribute('cx',rx); skyBodyDot.setAttribute('cy',ry);
+  skyBodyLbl.setAttribute('x',rx+12); skyBodyLbl.setAttribute('y',ry-8);
+  skyBodyLbl.textContent=targetDec===90?'Polaris':'Sun';
+
+  // Eyepiece: offset between true target altitude and current sextant setting
+  // Positive diff (target > reading) means body is still ABOVE the horizon in the mirror
+  const diff=targetAlt-reading;
+  const pxPerDeg=6.5;
+  const isStar=targetDec===90;
+  const bodyR=isStar?5:15;
+  epSun.setAttribute('r',bodyR);
+  epGlow.setAttribute('r',isStar?14:26);
+  // Lower limb touches horizon when diff == 0 -> center sits at EC - bodyR
+  const cy=EC - bodyR - diff*pxPerDeg;
+  epSun.setAttribute('cy',cy);
+  epGlow.setAttribute('cy',cy);
+  epRimMark.setAttribute('y1',cy+bodyR); epRimMark.setAttribute('y2',cy+bodyR);
+  epRimMark.style.display=isStar?'none':'';
+
+  // Readouts
+  $('rArm').textContent=fmtDM(reading/2);
+  $('rRead').textContent=fmtDM(reading);
+  const absDiff=Math.abs(diff);
+  if(absDiff<0.12) $('rAlign').textContent='On the horizon ✓';
+  else $('rAlign').textContent=diff>0?`${fmtDM(absDiff)} high (turn arm left)`:`${fmtDM(absDiff)} low (turn arm right)`;
+
+  // Latitude calculation
+  if(targetDec===90){
+    $('rLat').textContent=`${fmtDM(reading)} N (from Polaris)`;
+  } else {
+    const zd=90-reading;
+    const lat=zd+targetDec;
+    $('rLat').textContent=`${fmtDM(Math.abs(lat))} ${lat>=0?'N':'S'}`;
+  }
+}
+
+// Drag index arm
+const pt=e=>{const p=sex.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(sex.getScreenCTM().inverse())};
+function setFromPoint(p){
+  const a=Math.atan2(p.x-PX, p.y-PY)/DEG; // degrees right of straight down
+  reading=clamp((A0-a)*2,0,120);
+  $('fine').value=0;
+  upd();
+}
+sex.addEventListener('pointerdown',e=>{
+  if(sensorOn) toggleSensor();
+  drag=true; sex.setPointerCapture(e.pointerId); setFromPoint(pt(e));
+});
+sex.addEventListener('pointermove',e=>{if(drag) setFromPoint(pt(e))});
+const end=()=>{drag=false};
+sex.addEventListener('pointerup',end); sex.addEventListener('pointercancel',end);
+
+// Fine micrometer drum: adjusts in arcminutes around a base
+let fineBase=reading;
+$('fine').addEventListener('pointerdown',()=>{fineBase=reading;$('fine').value=0});
+$('fine').addEventListener('input',e=>{
+  reading=clamp(fineBase + (+e.target.value)/60, 0, 120);
+  upd();
+});
+$('fine').addEventListener('change',()=>{fineBase=reading;$('fine').value=0});
+
+$('target').addEventListener('change',e=>{
+  const [a,d]=e.target.value.split('|').map(Number);
+  targetAlt=a; targetDec=d;
+  upd();
+});
+
+// Optional phone tilt & rear camera mode
+function onOrient(e){
+  if(!sensorOn||e.beta===null) return;
+  // When holding phone upright sighting upward, beta goes 90° (horizon) -> 180° (zenith)
+  const alt=clamp(e.beta-90,0,90);
+  reading=alt;
+  upd();
+}
+async function toggleSensor(){
+  if(sensorOn){
+    sensorOn=false;
+    window.removeEventListener('deviceorientation',onOrient);
+    if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}
+    $('cam').style.display='none';
+    $('sensorBtn').setAttribute('aria-pressed','false');
+    $('msg').textContent='Returned to manual brass arm control.';
+    return;
+  }
+  try{
+    if(typeof DeviceOrientationEvent!=='undefined' && typeof DeviceOrientationEvent.requestPermission==='function'){
+      const res=await DeviceOrientationEvent.requestPermission();
+      if(res!=='granted') throw new Error('Motion permission declined');
+    }
+    window.addEventListener('deviceorientation',onOrient);
+    if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
+      try{
+        camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
+        $('cam').srcObject=camStream;
+        $('cam').style.display='block';
+      }catch(_){/* tilt works even without camera */}
+    }
+    sensorOn=true;
+    $('sensorBtn').setAttribute('aria-pressed','true');
+    $('msg').textContent='Live tilt active: hold your phone upright at the horizon (0°) and tilt upward to measure altitude.';
+  }catch(err){
+    $('msg').textContent='Motion sensors are unavailable on this device—drag the brass index arm or micrometer drum instead.';
+  }
+}
+$('sensorBtn').addEventListener('click',toggleSensor);
+
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let twId=0;
+function tweenTo(r2,tVal){
+  if(sensorOn) toggleSensor();
+  if(tVal){
+    $('target').value=tVal;
+    const [a,d]=tVal.split('|').map(Number);
+    targetAlt=a; targetDec=d;
+  }
+  const my=++twId, r1=reading, t0=performance.now(), D=reduce?0:700;
+  function step(t){
+    if(my!==twId) return;
+    const k=D?Math.min(1,(t-t0)/D):1, e=k<.5?2*k*k:1-((-2*k+2)**2)/2;
+    reading=r1+(r2-r1)*e; upd();
+    if(k<1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+upd();
+walkthrough({
+  mount:'#walk',
+  title:'Finding your latitude at sea at noon',
+  scenario:'You are sailing north of the equator on a clear spring day when the nautical almanac gives the Sun’s declination as +11.5°. At local noon, you raise the sextant to find your latitude.',
+  steps:[
+    {text:'<p>Start with the index arm near <b>0°</b>. Through the clear left half of the eyepiece you see the sea horizon; the Sun is high above the field of view in the right-hand mirror.</p>', apply:()=>tweenTo(10,'41.25|11.5')},
+    {text:'<p>Swing the brass index arm to the left to “bring the Sun down.” At <b>30°</b> on the scale, the arm itself has only turned <b>15°</b>—double reflection does the rest—and the Sun enters the mirror.</p>', apply:()=>tweenTo(30,'41.25|11.5')},
+    {text:'<p>Keep turning until the Sun’s lower rim just kisses the horizon line at <b>41° 15′</b>. Rock the sextant slightly to make sure you caught the highest point of the Sun’s noon arc.</p>', apply:()=>tweenTo(41.25,'41.25|11.5')},
+    {text:'<p>Convert altitude to zenith distance: 90° − 41° 15′ = <b>48° 45′</b>. That is how far north of the Sun you are standing.</p>', apply:()=>tweenTo(41.25,'41.25|11.5')},
+    {text:'<p>Add the Sun’s declination (+11° 30′ north of the equator): 48° 45′ + 11° 30′ = <b>60° 15′ N</b>—just north of the Shetland Islands. Now try switching to <b>Polaris</b> to see an even simpler night sight.</p>', apply:()=>tweenTo(36.4,'36.4|90')}
+  ]
+});
+</script>
+</body>
+</html>

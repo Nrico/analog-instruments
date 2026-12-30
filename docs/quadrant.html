@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quadrant · Analog instruments</title>
+<link rel="stylesheet" href="instruments.css">
+<style>
+.stage svg{max-width:860px}
+.q-grp{cursor:grab}
+.q-grp:active{cursor:grabbing}
+.q-plate{fill:var(--wood);stroke:var(--brass);stroke-width:2.5}
+.q-arc{fill:var(--paper);stroke:var(--ink);stroke-width:1.4}
+.q-sq{fill:none;stroke:var(--verdigris);stroke-width:1.4}
+.q-sq-tick{stroke:var(--verdigris);stroke-width:1}
+.plumb{stroke:var(--red);stroke-width:2}
+.bob{fill:var(--brass);stroke:var(--ink);stroke-width:1.5}
+.sight-ray{stroke:var(--red);stroke-width:1.6;stroke-dasharray:6 4;opacity:.75}
+.vane{fill:var(--brass);stroke:var(--ink);stroke-width:1.2}
+.scene-sky{fill:var(--paper)}
+.scene-ground{fill:var(--verdigris);opacity:.22}
+.tower{fill:var(--brass-tint);stroke:var(--brass);stroke-width:1.8}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a href="index.html">Analog instruments</a><span>Sky and navigation</span></header>
+<h1>Quadrant</h1>
+<p class="lede">A quarter circle of brass with two sighting vanes along one edge and a weighted plumb line hanging from the corner. Drag the quadrant to tilt it at a star or the top of a tower: gravity keeps the plumb line vertical, so the degree arc and the inlaid shadow square read out the altitude and height ratio directly.</p>
+
+<div class="controls">
+  <button id="mSky" aria-pressed="true">Sky sighting (stars)</button>
+  <button id="mSurvey" aria-pressed="false">Surveyor’s shadow square (tower)</button>
+  <label id="distWrap" style="display:none">Distance to tower <input id="dist" type="number" value="60" min="5" max="500" step="5" style="width:5.5rem"> ft</label>
+  <label>Tilt <input id="tiltR" type="range" min="0" max="85" value="36.4" step="0.2" style="width:8.5rem"></label>
+</div>
+<p class="hint" id="msg">In Sky mode, aim the sighting vanes along the red line at Polaris (36.4° over Taos) or a high star. The swinging plumb line crosses the exact altitude on the 90° limb.</p>
+
+<div class="stage"><svg id="qd" class="wide" viewBox="0 0 860 520" role="img" aria-label="Brass quadrant with swinging plumb bob and shadow square"></svg></div>
+
+<div class="readout">
+  <div><span>Altitude angle</span><b id="rAlt"></b></div>
+  <div><span>Zenith distance (90° − alt)</span><b id="rZen"></b></div>
+  <div><span>Shadow square reading</span><b id="rUmbra"></b></div>
+  <div><span id="rOutLbl">Implied latitude (if Polaris)</span><b id="rOut"></b></div>
+</div>
+
+<div id="walk"></div>
+
+<section class="notes">
+  <h2>Gravity as a reference line</h2>
+  <p>A sextant needs a clear sea horizon, which disappears behind mountains or fog. A quadrant uses gravity instead: a brass plumb bob suspended from the right-angle corner always points straight down. Hold the straight sighting edge level and the string lies along 0°. Tilt the vanes upward by 36.4° to catch Polaris and the string swings to the 36.4° mark.</p>
+  <h2>Trigonometry without tables: the shadow square</h2>
+  <p>Inscribed inside the quarter circle is a square divided into 12 parts along each edge—the <em>umbra recta</em> (lower edge) and <em>umbra versa</em> (vertical edge). Below 45°, the plumb line crosses the vertical edge at 12 × tan(angle), giving you the ratio of a tower’s height to your distance from it. Above 45°, it crosses the lower edge at 12 ÷ tan(angle). Medieval surveyors measured church steeples and castle walls with nothing more than pacing and this brass square.</p>
+</section>
+</div>
+
+<script src="walkthrough.js"></script>
+<script>
+const NS='http://www.w3.org/2000/svg', svg=document.getElementById('qd');
+const el=(t,a,p=svg)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
+const $=id=>document.getElementById(id);
+const DEG=Math.PI/180, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+// Background context (right side shows either starry sky or adobe bell tower)
+const sceneG=el('g',{});
+// Sighting ray from pivot along sighting edge up-right
+const sightRay=el('line',{class:'sight-ray'});
+
+// Quadrant pivot at top-right corner (325, 225), radius 232.
+// Eye sits at the left end of the sighting edge, looking RIGHT past (PX,PY) toward the sky/tower.
+// At alt=0, sighting edge runs LEFT to (PX-R,PY) and 0° vertical edge runs DOWN to (PX,PY+R).
+// Rotating CCW by alt (-alt) tilts the sighting edge UP-RIGHT at +alt°, swinging the brass plate RIGHT
+// so the true-vertical plumb line sweeps RIGHT ACROSS the plate, shadow square, and exact degree mark!
+const PX=325, PY=228, R=232, SQ=128;
+const qG=el('g',{class:'q-grp'});
+
+el('path',{d:`M${PX} ${PY} L${PX-R} ${PY} A${R} ${R} 0 0 0 ${PX} ${PY+R} Z`,class:'q-plate'},qG);
+// White degree limb band
+const Ri=R-34;
+el('path',{d:`M${PX-R} ${PY} A${R} ${R} 0 0 0 ${PX} ${PY+R} L${PX} ${PY+Ri} A${Ri} ${Ri} 0 0 1 ${PX-Ri} ${PY} Z`,class:'q-arc'},qG);
+
+// Degree ticks: 0° at bottom vertical edge (PX, PY+R), 90° at top-left sighting edge (PX-R, PY)
+let td='';
+for(let d=0;d<=90;d++){
+  const a=d*DEG; // 0 = straight down (+y), 90 = left (-x)
+  const big=d%10===0, med=d%5===0;
+  const r1=Ri, r2=Ri+(big?16:med?11:6);
+  const x1=PX-r1*Math.sin(a), y1=PY+r1*Math.cos(a);
+  const x2=PX-r2*Math.sin(a), y2=PY+r2*Math.cos(a);
+  td+=`M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}`;
+  if(big){
+    const xl=PX-(Ri+24)*Math.sin(a), yl=PY+(Ri+24)*Math.cos(a);
+    el('text',{x:xl,y:yl+4,'text-anchor':'middle',class:'lab',style:'font-size:10.5px'},qG).textContent=`${d}°`;
+  }
+}
+el('path',{d:td,class:'tick'},qG);
+
+// Shadow Square inside left-down quadrant: (PX-SQ, PY) to (PX, PY+SQ)
+// For alt <= 45°, plumb line crosses BOTTOM edge (y = PY+SQ) at x = PX - SQ*tan(alt) -> Umbra Recta (0..12 going left)
+// For alt > 45°, plumb line crosses LEFT edge (x = PX-SQ) at y = PY + SQ*cot(alt) -> Umbra Versa (12..0 going up)
+el('rect',{x:PX-SQ,y:PY,width:SQ,height:SQ,class:'q-sq'},qG);
+el('line',{x1:PX,y1:PY,x2:PX-SQ,y2:PY+SQ,stroke:'var(--verdigris)','stroke-width':.8,'stroke-dasharray':'3 3',opacity:.6},qG);
+let sqD='';
+for(let k=1;k<=12;k++){
+  const u=k*SQ/12;
+  sqD+=`M${(PX-u).toFixed(1)} ${PY+SQ}V${PY+SQ-(k%3===0?9:5)}`;
+  sqD+=`M${PX-SQ} ${(PY+u).toFixed(1)}H${PX-SQ+(k%3===0?9:5)}`;
+  if(k%3===0){
+    el('text',{x:PX-u,y:PY+SQ+13,'text-anchor':'middle',style:'font-size:9.5px;fill:var(--verdigris)'},qG).textContent=k;
+    el('text',{x:PX-SQ-10,y:PY+u+3,'text-anchor':'middle',style:'font-size:9.5px;fill:var(--verdigris)'},qG).textContent=k;
+  }
+}
+el('path',{d:sqD,class:'q-sq-tick'},qG);
+el('text',{x:PX-SQ/2,y:PY+SQ-12,'text-anchor':'middle',style:'font-size:9.5px;fill:var(--verdigris);font-style:italic'},qG).textContent='Umbra recta';
+el('text',{x:PX-SQ+13,y:PY+SQ/2,'text-anchor':'middle',transform:`rotate(-90 ${PX-SQ+13} ${PY+SQ/2})`,style:'font-size:9.5px;fill:var(--verdigris);font-style:italic'},qG).textContent='Umbra versa';
+
+// Sighting vanes along top edge (y=PY, from PX-R to PX)
+el('rect',{x:PX-R+28,y:PY-18,width:8,height:18,class:'vane'},qG);
+el('rect',{x:PX-44,y:PY-18,width:8,height:18,class:'vane'},qG);
+el('circle',{cx:PX-R+32,cy:PY-11,r:2,fill:'var(--paper)'},qG);
+el('circle',{cx:PX-40,cy:PY-11,r:2,fill:'var(--paper)'},qG);
+el('text',{x:PX-R/2,y:PY-24,'text-anchor':'middle',class:'lab',style:'font-style:italic;fill:var(--ink-soft)'},qG).textContent='Look right through vanes →';
+
+// Plumb line & bob (swings with gentle pendulum damping around true vertical)
+const plumbG=el('g',{});
+const plumbLine=el('line',{x1:PX,y1:PY,x2:PX,y2:PY+R+34,class:'plumb'},plumbG);
+const plumbBob=el('path',{d:`M${PX} ${PY+R+20} L${PX+9} ${PY+R+35} Q${PX} ${PY+R+50} ${PX-9} ${PY+R+35} Z`,class:'bob'},plumbG);
+el('circle',{cx:PX,cy:PY,r:6,fill:'var(--brass)',stroke:'var(--ink)','stroke-width':1.5});
+
+// Scene elements
+let mode='sky', alt=36.4, distFt=60, drag=null;
+let swing=0, swingV=0, prevAlt=alt;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function drawScene(){
+  sceneG.innerHTML='';
+  if(mode==='sky'){
+    el('rect',{x:480,y:16,width:364,height:488,rx:5,fill:'var(--ink)',opacity:.06,stroke:'var(--rule)'},sceneG);
+    el('line',{x1:480,y1:PY,x2:844,y2:PY,stroke:'var(--verdigris)','stroke-width':1.2,'stroke-dasharray':'4 4'},sceneG);
+    el('text',{x:836,y:PY+14,'text-anchor':'end',style:'font-size:11px;fill:var(--verdigris);font-style:italic'},sceneG).textContent='Level horizon (0°)';
+    // Place target stars at true angles from (PX,PY) nicely inside the sky box
+    const targets=[
+      {name:'Polaris (36.4°)', a:36.4, r:315},
+      {name:'Capella (52°)',   a:52.0, r:235},
+      {name:'Vega (22°)',      a:22.0, r:360}
+    ];
+    for(const t of targets){
+      const sx=PX+Math.cos(t.a*DEG)*t.r, sy=PY-Math.sin(t.a*DEG)*t.r;
+      if(sx>485&&sx<830&&sy>28&&sy<480){
+        el('circle',{cx:sx,cy:sy,r:7,fill:'var(--brass-tint)'},sceneG);
+        el('circle',{cx:sx,cy:sy,r:3.2,fill:'var(--brass)'},sceneG);
+        el('text',{x:sx+10,y:sy+4,class:'lab',style:'font-style:italic'},sceneG).textContent=t.name;
+      }
+    }
+  } else {
+    // Surveyor scene: Taos adobe church / bell tower at horizontal distance scaled to x=720
+    el('rect',{x:480,y:16,width:364,height:488,rx:5,fill:'var(--paper)',stroke:'var(--rule)'},sceneG);
+    el('rect',{x:480,y:PY+22,width:364,height:504-(PY+22),class:'scene-ground'},sceneG);
+    // Eye level dashed line
+    el('line',{x1:480,y1:PY,x2:844,y2:PY,stroke:'var(--verdigris)','stroke-width':1,'stroke-dasharray':'4 4'},sceneG);
+    // Adobe tower sitting at x=700, eye height 5 ft above ground
+    const tx=700, baseY=PY+22, topY=PY-150;
+    // Tower height visually corresponds to ~38.7° from (PX,PY) -> (700-255)=445, tan(theta)=150/445 -> 18.6°, let's place tower closer so ~36°!
+    const tX=680, tTopY=PY-Math.tan(33.7*DEG)*(tX-PX); // 33.7° -> tan=2/3 -> Umbra Recta = 8.0!
+    el('rect',{x:tX-26,y:tTopY,width:52,height:baseY-tTopY,rx:2,class:'tower'},sceneG);
+    // Bell arch & cross
+    el('path',{d:`M${tX-11} ${tTopY+38} V${tTopY+20} A11 11 0 0 1 ${tX+11} ${tTopY+20} V${tTopY+38} Z`,fill:'var(--paper)',stroke:'var(--brass)','stroke-width':1.4},sceneG);
+    el('line',{x1:tX,y1:tTopY-16,x2:tX,y2:tTopY,stroke:'var(--brass)','stroke-width':2.5},sceneG);
+    el('line',{x1:tX-7,y1:tTopY-10,x2:tX+7,y2:tTopY-10,stroke:'var(--brass)','stroke-width':2.2},sceneG);
+    el('circle',{cx:tX,cy:tTopY,r:4.5,fill:'var(--red)'},sceneG);
+    el('text',{x:tX,y:tTopY-22,'text-anchor':'middle',class:'lab',style:'font-style:italic'},sceneG).textContent='Tower parapet';
+    el('text',{x:tX,y:baseY+20,'text-anchor':'middle',class:'lab',style:'fill:var(--ink-soft)'},sceneG).textContent=`${distFt} ft away`;
+  }
+}
+
+function upd(){
+  qG.setAttribute('transform',`rotate(${(-alt).toFixed(3)} ${PX} ${PY})`);
+  plumbG.setAttribute('transform',`rotate(${swing.toFixed(3)} ${PX} ${PY})`);
+  const rx=PX+Math.cos(alt*DEG)*620, ry=PY-Math.sin(alt*DEG)*620;
+  sightRay.setAttribute('x1',PX); sightRay.setAttribute('y1',PY);
+  sightRay.setAttribute('x2',rx); sightRay.setAttribute('y2',ry);
+  $('tiltR').value=alt.toFixed(1);
+
+  $('rAlt').textContent=`${alt.toFixed(1)}°`;
+  $('rZen').textContent=`${(90-alt).toFixed(1)}°`;
+  const tanA=Math.tan(alt*DEG);
+  if(alt<=45){
+    const u=12*tanA;
+    $('rUmbra').textContent=`Umbra recta ${u.toFixed(2)} / 12`;
+  } else {
+    const u=12/tanA;
+    $('rUmbra').textContent=`Umbra versa ${u.toFixed(2)} / 12`;
+  }
+  if(mode==='sky'){
+    $('rOutLbl').textContent='Latitude (if sighting Polaris)';
+    $('rOut').textContent=`${alt.toFixed(1)}° N`;
+  } else {
+    $('rOutLbl').textContent='Tower height (+ 5 ft eye height)';
+    const h=distFt*tanA+5;
+    $('rOut').textContent=`${h.toFixed(1)} ft`;
+  }
+}
+
+// Damped pendulum animation for plumb bob
+let pendAnim=null;
+function kickPendulum(deltaAlt){
+  if(reduce) return;
+  swingV+=deltaAlt*2.2;
+  if(!pendAnim) pendAnim=requestAnimationFrame(pendStep);
+}
+let lastPt=0;
+function pendStep(t){
+  if(!lastPt){lastPt=t;pendAnim=requestAnimationFrame(pendStep);return}
+  const dt=Math.min(0.04,(t-lastPt)/1000); lastPt=t;
+  const acc=-26*swing - 3.8*swingV;
+  swingV+=acc*dt; swing+=swingV*dt;
+  plumbG.setAttribute('transform',`rotate(${swing.toFixed(3)} ${PX} ${PY})`);
+  if(Math.abs(swing)>0.05||Math.abs(swingV)>0.05) pendAnim=requestAnimationFrame(pendStep);
+  else {swing=0;swingV=0;lastPt=0;pendAnim=null;plumbG.setAttribute('transform','')}
+}
+
+// Drag quadrant to aim
+const pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())};
+const angOf=p=>Math.atan2(PY-p.y, p.x-PX)/DEG;
+svg.addEventListener('pointerdown',e=>{
+  const p=pt(e); drag={start:angOf(p), alt0:alt};
+  svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener('pointermove',e=>{
+  if(!drag) return;
+  const nAlt=clamp(drag.alt0+(angOf(pt(e))-drag.start),0,85);
+  const da=nAlt-alt; alt=nAlt; kickPendulum(da); upd();
+});
+const end=()=>{drag=null};
+svg.addEventListener('pointerup',end); svg.addEventListener('pointercancel',end);
+
+$('tiltR').addEventListener('input',e=>{
+  const nAlt=+e.target.value; kickPendulum(nAlt-alt); alt=nAlt; upd();
+});
+$('dist').addEventListener('input',e=>{distFt=Math.max(5,+e.target.value||60);drawScene();upd()});
+
+function setMode(m){
+  mode=m;
+  $('mSky').setAttribute('aria-pressed',String(m==='sky'));
+  $('mSurvey').setAttribute('aria-pressed',String(m==='survey'));
+  $('distWrap').style.display=m==='survey'?'':'none';
+  $('msg').textContent=m==='sky'
+    ?'In Sky mode, aim the sighting vanes along the red line at Polaris (36.4° over Taos) or a high star. The swinging plumb line crosses the exact altitude on the 90° limb.'
+    :'In Surveyor mode, aim the vanes at the red dot on the tower parapet. Read Umbra Recta (parts out of 12) and multiply by your distance—no trig table needed.';
+  drawScene(); upd();
+}
+$('mSky').onclick=()=>setMode('sky');
+$('mSurvey').onclick=()=>setMode('survey');
+
+let twId=0;
+function tweenTo(a2,m=mode,d=distFt){
+  if(m!==mode) setMode(m);
+  if(d!==distFt){distFt=d;$('dist').value=d;drawScene()}
+  const my=++twId, a1=alt, t0=performance.now(), D=reduce?0:650;
+  function step(t){
+    if(my!==twId) return;
+    const k=D?Math.min(1,(t-t0)/D):1, e=k<.5?2*k*k:1-((-2*k+2)**2)/2;
+    const next=a1+(a2-a1)*e;
+    kickPendulum((next-alt)*0.6);
+    alt=next; upd();
+    if(k<1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+drawScene(); upd();
+
+walkthrough({
+  mount:'#walk',
+  title:'Measuring a tower with the shadow square',
+  scenario:'You are standing 60 feet from an adobe bell tower and want its height without a ladder or a calculator. Then, after dark, you use the same quadrant to check your latitude.',
+  steps:[
+    {text:'<p>Switch to <b>Surveyor’s shadow square</b> mode and pace off <b>60 feet</b> from the base of the tower. Start with the quadrant level (0°): the plumb line hangs straight along the 0° edge.</p>', apply:()=>tweenTo(0,'survey',60)},
+    {text:'<p>Tilt the quadrant upward until you sight the tower’s parapet right through both brass peepholes—around <b>33.7°</b>. Wait a second for the brass plumb bob to settle.</p>', apply:()=>tweenTo(33.7,'survey',60)},
+    {text:'<p>Read the green <b>Umbra Recta</b> scale inside the quadrant where the red string crosses it: <b>8.0 out of 12</b>. By similar triangles, the height above your eye is 8/12 (two-thirds) of your distance.</p>', apply:()=>tweenTo(33.7,'survey',60)},
+    {text:'<p>Multiply in your head: two-thirds of 60 feet is <b>40 feet</b>. Add 5 feet for your own eye height and the parapet stands <b>45 feet</b> above the ground.</p>', apply:()=>tweenTo(33.7,'survey',60)},
+    {text:'<p>After nightfall, switch to <b>Sky sighting</b> and aim the same peepholes at <b>Polaris</b>. The plumb line crosses the outer degree limb at <b>36.4°</b>—meaning you are standing at <b>36.4° N</b>, right in Taos.</p>', apply:()=>tweenTo(36.4,'sky',60)}
+  ]
+});
+</script>
+</body>
+</html>

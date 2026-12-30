@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Astrolabe · Analog instruments</title>
+<link rel="stylesheet" href="instruments.css">
+<style>
+.stage svg{max-width:660px}
+.mater{fill:var(--wood);stroke:var(--ink);stroke-width:2}
+.tympan{fill:var(--paper);stroke:var(--brass);stroke-width:1.5}
+.tropic{fill:none;stroke:var(--brass);stroke-width:1;stroke-dasharray:4 4;opacity:.7}
+.equator{fill:none;stroke:var(--brass);stroke-width:1.3;opacity:.85}
+.almu{fill:none;stroke:var(--verdigris);stroke-width:.9;opacity:.65}
+.horizon{fill:none;stroke:var(--verdigris);stroke-width:2.2}
+.azim{fill:none;stroke:var(--verdigris);stroke-width:.7;opacity:.38}
+.uhour{fill:none;stroke:var(--ink-soft);stroke-width:.75;stroke-dasharray:2 3;opacity:.55}
+.ecliptic{fill:none;stroke:var(--brass);stroke-width:9;opacity:.28}
+.ecliptic-rim{fill:none;stroke:var(--brass);stroke-width:1.6}
+.rete-band{fill:none;stroke:var(--brass);stroke-width:2;opacity:.85}
+.star-ptr{fill:var(--brass);stroke:var(--ink);stroke-width:.8}
+.star-ptr.hi{fill:var(--red);stroke:var(--red)}
+.star-lab{font-size:10.5px;fill:var(--ink);font-style:italic}
+.star-lab.hi{fill:var(--red);font-weight:500}
+.sun-dot{fill:var(--red);stroke:var(--paper);stroke-width:1.5}
+.rule-bar{fill:var(--brass-tint);stroke:var(--brass);stroke-width:1.5;cursor:grab}
+.rule-bar:active{cursor:grabbing}
+.rete-g{cursor:grab}
+.rete-g:active{cursor:grabbing}
+.hr-lab{font-size:11px;fill:var(--ink);font-weight:500}
+.zod-lab{font-size:9.5px;fill:var(--brass);font-style:italic}
+.zenith{fill:var(--verdigris)}
+.pin{fill:var(--brass);stroke:var(--ink);stroke-width:1.5}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a href="index.html">Analog instruments</a><span>Sky and navigation</span></header>
+<h1>Astrolabe</h1>
+<p class="lede">A flat brass projection of the sky, cut for your latitude. Drag the rotating star map (the rete) to turn the heavens through the day and night. Drag the red-lined rule to align the Sun with the outer hour ring, or to measure any star’s altitude and azimuth on the engraved plate beneath.</p>
+
+<div class="controls">
+  <label>Date <input id="day" type="range" min="1" max="365" value="172" style="width:9rem"> <span id="dayLab" style="min-width:4.4rem;display:inline-block">Jun 21</span></label>
+  <label>Latitude
+    <select id="lat">
+      <option value="36.4" selected>Taos, NM (36.4°N)</option>
+      <option value="33.3">Baghdad (33.3°N)</option>
+      <option value="40.4">Madrid (40.4°N)</option>
+      <option value="51.5">London (51.5°N)</option>
+      <option value="20.0">Tropic edge (20°N)</option>
+      <option value="64.1">Reykjavik (64.1°N)</option>
+    </select>
+  </label>
+  <label>Highlight star
+    <select id="starSel"></select>
+  </label>
+  <button id="nowBtn">Set to now</button>
+  <button id="spinBtn" aria-pressed="false">Animate sky</button>
+</div>
+<p class="hint" id="msg">The teal horizon arc splits the plate: stars above it are in the sky, and each concentric teal ring (almucantar) climbs 10° toward the zenith.</p>
+
+<div class="stage"><svg id="astro" viewBox="0 0 660 690" role="img" aria-label="Planispheric astrolabe with movable rete and rule"></svg></div>
+
+<div class="readout">
+  <div><span>Local solar time</span><b id="rTime"></b></div>
+  <div><span>Sun altitude &amp; azimuth</span><b id="rSun"></b></div>
+  <div><span>Sunrise / sunset</span><b id="rRise"></b></div>
+  <div><span id="rStarTitle">Vega</span><b id="rStar"></b></div>
+</div>
+
+<div id="walk"></div>
+
+<section class="notes">
+  <h2>How a flat disc models the whole sky</h2>
+  <p>An astrolabe projects the celestial sphere from the South Celestial Pole onto the plane of the equator. This stereographic projection has two rare gifts: every circle on the sky stays a circle on the brass plate, and angles stay true. The fixed plate beneath (the <em>tympan</em>) is engraved for one latitude with altitude circles (<em>almucantars</em>) and compass curves (<em>azimuths</em>). Travel far north or south and you swap in another plate.</p>
+  <h2>Reading time from the rete and rule</h2>
+  <p>The openwork brass disc on top (the <em>rete</em>) holds the off-center circle of the ecliptic—the Sun’s yearly path—and sharp pointers for the brightest stars. Find today’s date on the ecliptic, turn the rete until that Sun mark sits on the Sun’s measured altitude ring, and lay the rule across the Sun mark to read the hour on the outer rim. The same setting immediately shows which stars are rising in the east, culminating in the south, or setting in the west.</p>
+  <h2>Why Taos has a custom plate</h2>
+  <p>At Taos (36.4°N), the zenith sits 36.4° north of the celestial equator, placing the horizon comfortably inside the Tropic of Capricorn ring. Switch the latitude menu to Reykjavik and watch the horizon pull dramatically north—on the summer solstice the Sun barely dips beneath it.</p>
+</section>
+</div>
+
+<script src="walkthrough.js"></script>
+<script>
+const NS='http://www.w3.org/2000/svg', svg=document.getElementById('astro');
+const el=(t,a,p=svg)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
+const $=id=>document.getElementById(id);
+const DEG=Math.PI/180, RAD=180/Math.PI;
+const CX=330, CY=362, RMAT=292, RTYM=244, OBL=23.439;
+const mod=(a,n)=>((a%n)+n)%n;
+const stereo=dec=>Math.tan((90-dec)*DEG/2);
+const REQ=RTYM/stereo(-OBL); // outer tympan edge = Tropic of Capricorn (-23.44°)
+
+// Bright real astrolabe stars (J2000 RA in hours, Dec in degrees)
+const STARS=[
+  {name:'Vega',      ra:18.615, dec: 38.78},
+  {name:'Altair',    ra:19.846, dec:  8.87},
+  {name:'Deneb',     ra:20.690, dec: 45.28},
+  {name:'Arcturus',  ra:14.261, dec: 19.18},
+  {name:'Spica',     ra:13.420, dec:-11.16},
+  {name:'Antares',   ra:16.490, dec:-26.43},
+  {name:'Sirius',    ra: 6.752, dec:-16.72},
+  {name:'Rigel',     ra: 5.242, dec: -8.20},
+  {name:'Betelgeuse',ra: 5.919, dec:  7.41},
+  {name:'Aldebaran', ra: 4.599, dec: 16.51},
+  {name:'Capella',   ra: 5.278, dec: 46.00},
+  {name:'Procyon',   ra: 7.655, dec:  5.22},
+  {name:'Regulus',   ra:10.140, dec: 11.97},
+  {name:'Pollux',    ra: 7.755, dec: 28.03},
+  {name:'Fomalhaut', ra:22.961, dec:-29.62}
+];
+const ZODIAC=['Ari','Tau','Gem','Can','Leo','Vir','Lib','Sco','Sag','Cap','Aqu','Pis'];
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MDAYS=[31,28,31,30,31,30,31,31,30,31,30,31];
+
+STARS.forEach((s,i)=>{const o=document.createElement('option');o.value=i;o.textContent=s.name; $('starSel').appendChild(o)});
+
+function doyLabel(d){
+  let rem=d;
+  for(let m=0;m<12;m++){if(rem<=MDAYS[m]) return `${MONTHS[m]} ${rem}`; rem-=MDAYS[m]}
+  return 'Dec 31';
+}
+// Approximate ecliptic longitude & RA/Dec of Sun for day-of-year (1..365)
+function sunPos(doy){
+  const lam=mod((doy-80)*360/365.2422,360); // 0° at vernal equinox ~Mar 21
+  const l=lam*DEG, e=OBL*DEG;
+  const dec=Math.asin(Math.sin(e)*Math.sin(l))*RAD;
+  const ra=mod(Math.atan2(Math.cos(e)*Math.sin(l),Math.cos(l))*RAD,360);
+  return {lam, ra, dec}; // ra in degrees
+}
+// Stereographic projection of a sky point (HA in deg, 0=South/top, +West/right; Dec in deg)
+function proj(haDeg, decDeg){
+  const r=REQ*stereo(decDeg);
+  // South (HA=0) is UP (-y), West (+HA) is RIGHT (+x), East (-HA) is LEFT (-x)
+  const a=haDeg*DEG;
+  return {x:CX+r*Math.sin(a), y:CY-r*Math.cos(a), r};
+}
+// Alt/Az from HA (deg, +W), Dec (deg), Lat (deg)
+function altAz(haDeg, decDeg, latDeg){
+  const H=haDeg*DEG, d=decDeg*DEG, p=latDeg*DEG;
+  const sinA=Math.sin(p)*Math.sin(d)+Math.cos(p)*Math.cos(d)*Math.cos(H);
+  const alt=Math.asin(Math.max(-1,Math.min(1,sinA)))*RAD;
+  const cosAz=(Math.sin(d)-Math.sin(p)*sinA)/(Math.cos(p)*Math.cos(alt*DEG)+1e-9);
+  let az=Math.acos(Math.max(-1,Math.min(1,cosAz)))*RAD;
+  if(Math.sin(H)>0) az=360-az; // West = 180..360
+  return {alt, az};
+}
+function fmtHM(hours){
+  const h=mod(hours,24), hh=Math.floor(h), mm=Math.round((h-hh)*60)%60;
+  const h2=mm===0&&Math.round((h-hh)*60)===60?(hh+1)%24:hh;
+  return `${String(h2).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;
+}
+function compass(az){
+  const dirs=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  return dirs[Math.round(mod(az,360)/22.5)%16];
+}
+
+// Clip path for tympan interior
+const defs=el('defs',{});
+const cp=el('clipPath',{id:'tympClip'},defs);
+el('circle',{cx:CX,cy:CY,r:RTYM},cp);
+
+// Suspension throne (kursi) and ring
+el('path',{d:`M${CX-44} ${CY-RMAT+6} Q${CX-26} ${CY-RMAT-38} ${CX} ${CY-RMAT-42} Q${CX+26} ${CY-RMAT-38} ${CX+44} ${CY-RMAT+6} Z`,class:'mater'});
+el('circle',{cx:CX,cy:CY-RMAT-48,r:18,fill:'none',stroke:'var(--brass)','stroke-width':4});
+el('circle',{cx:CX,cy:CY-RMAT-26,r:5,class:'pin'});
+
+// Mater outer rim
+el('circle',{cx:CX,cy:CY,r:RMAT,class:'mater'});
+el('circle',{cx:CX,cy:CY,r:RTYM+24,fill:'none',stroke:'var(--ink)','stroke-width':1});
+el('circle',{cx:CX,cy:CY,r:RTYM,class:'tympan'});
+
+// Outer limb ticks (24 hours, Noon 12 at top, Midnight 0 at bottom, clockwise)
+let rimD='';
+for(let deg=0;deg<360;deg+=2.5){
+  const isHr=deg%15===0, isHalf=deg%7.5===0;
+  const r1=RTYM, r2=RTYM+(isHr?16:isHalf?10:5);
+  const a=deg*DEG;
+  rimD+=`M${(CX+r1*Math.sin(a)).toFixed(1)} ${(CY-r1*Math.cos(a)).toFixed(1)}L${(CX+r2*Math.sin(a)).toFixed(1)} ${(CY-r2*Math.cos(a)).toFixed(1)}`;
+  if(isHr){
+    const hr=(12+deg/15)%24;
+    const rl=RTYM+35;
+    const lx=CX+rl*Math.sin(a), ly=CY-rl*Math.cos(a);
+    el('text',{x:lx,y:ly+4,'text-anchor':'middle',class:'hr-lab'}).textContent=hr===0?'0h':hr===12?'12h':hr;
+  }
+}
+el('path',{d:rimD,class:'tick'});
+// Cardinal labels on limb
+for(const [lbl,deg] of [['S · Noon',0],['W · 18h',90],['N · Mid',180],['E · 6h',270]]){
+  const a=deg*DEG, rl=RTYM+20;
+  if(deg===0||deg===180) continue;
+}
+
+// Tympan group (redrawn when latitude changes)
+const tympG=el('g',{'clip-path':'url(#tympClip)'});
+// Rete group (rotates with LST)
+const reteG=el('g',{class:'rete-g'});
+// Rule (ostensor) group
+const ruleG=el('g',{});
+
+function drawTympan(lat){
+  tympG.innerHTML='';
+  // Crosshairs (Meridian & East-West)
+  el('line',{x1:CX,y1:CY-RTYM,x2:CX,y2:CY+RTYM,stroke:'var(--rule)','stroke-width':1},tympG);
+  el('line',{x1:CX-RTYM,y1:CY,x2:CX+RTYM,y2:CY,stroke:'var(--rule)','stroke-width':1},tympG);
+
+  // Tropics & Equator
+  el('circle',{cx:CX,cy:CY,r:REQ*stereo(OBL),class:'tropic'},tympG);
+  el('circle',{cx:CX,cy:CY,r:REQ,class:'equator'},tympG);
+
+  // Almucantars: circles of constant altitude a (0..80 step 10)
+  // For altitude a at latitude phi: northmost dec = 90 - (phi - a)? More cleanly:
+  // Along meridian (x=CX), upper & lower crossings are at dec1 = lat + (90 - a) and dec2 = lat - (90 - a)
+  // Wait: in stereographic projection from South pole, y = -REQ * tan((90-dec)/2) for HA=0 (South),
+  // and +REQ * tan((90-dec)/2) for HA=180 (North).
+  // A meridian point at zenith distance z = 90 - a to the South has colatitude from North Pole = (90 - lat) + z
+  // Let theta = angular distance from North Pole:
+  // South side of meridian (y negative): theta_S = (90 - lat) + (90 - a) = 180 - lat - a -> r_S = -REQ * tan(theta_S / 2)
+  // North side of meridian (y positive): theta_N = (90 - lat) - (90 - a) = a - lat -> r_N = +REQ * tan(theta_N / 2) (Wait: if a > lat, it's South of North Pole, so y is STILL negative!)
+  // Unified signed y coordinate along meridian (y = -r for South of pole, +r for North of pole):
+  // Let psi be signed polar angle from North Pole toward South (+ toward South = -y):
+  // Zenith is at psi_Z = 90 - lat (South of pole).
+  // Circle of radius z = 90 - a around zenith spans psi1 = (90 - lat) - z = a - lat, and psi2 = (90 - lat) + z = 180 - lat - a.
+  // In projection: y(psi) = -REQ * tan(psi / 2).
+  for(let a=0;a<=80;a+=10){
+    const psi1=(a-lat)*DEG, psi2=(180-lat-a)*DEG;
+    const y1=CY-REQ*Math.tan(psi1/2);
+    const y2=CY-REQ*Math.tan(psi2/2);
+    const cy=(y1+y2)/2, r=Math.abs(y2-y1)/2;
+    el('circle',{cx:CX,cy,r,class:a===0?'horizon':'almu'},tympG);
+    if(a>0&&a<80){
+      const ly=y2-3;
+      if(Math.abs(ly-CY)<RTYM-8)
+        el('text',{x:CX+4,y:ly,style:'font-size:9px;fill:var(--verdigris)'},tympG).textContent=`${a}°`;
+    }
+  }
+  // Zenith dot
+  const yZ=CY-REQ*Math.tan((90-lat)*DEG/2);
+  el('circle',{cx:CX,cy:yZ,r:3,class:'zenith'},tympG);
+  el('text',{x:CX+6,y:yZ+3,style:'font-size:9.5px;fill:var(--verdigris);font-style:italic'},tympG).textContent='Zenith';
+
+  // Azimuth curves (every 30°): sample altitude 0..90 along each azimuth and project
+  for(let az=0;az<360;az+=30){
+    let pts=[];
+    for(let a=0;a<=90;a+=3){
+      const A=a*DEG, Z=az*DEG, p=lat*DEG;
+      const sinD=Math.sin(p)*Math.sin(A)+Math.cos(p)*Math.cos(A)*Math.cos(Z);
+      const dec=Math.asin(Math.max(-1,Math.min(1,sinD)))*RAD;
+      const cosH=(Math.sin(A)-Math.sin(p)*sinD)/(Math.cos(p)*Math.cos(dec*DEG)+1e-9);
+      let H=Math.acos(Math.max(-1,Math.min(1,cosH)))*RAD;
+      if(Math.sin(Z)<0) H=-H; // Wait: az=90 (East) -> H negative (-90)
+      else H=-H;
+      // Fix sign cleanly via atan2:
+      const yH=-Math.sin(Z)*Math.cos(A);
+      const xH=Math.cos(p)*Math.sin(A)-Math.sin(p)*Math.cos(A)*Math.cos(Z);
+      const H2=Math.atan2(-Math.sin(Z)*Math.cos(A), Math.cos(p)*Math.sin(A)-Math.sin(p)*Math.cos(A)*Math.cos(Z))*RAD;
+      // Wait: standard az from North through East (az=90=E, 180=S, 270=W):
+      // At az=180 (South), H=0. At az=270 (West), H=+90. At az=90 (East), H=-90.
+      const Ha=Math.atan2(-Math.sin(Z)*Math.cos(A), -Math.sin(p)*Math.cos(Z)*Math.cos(A)+Math.cos(p)*Math.sin(A))*RAD;
+      const pt=proj(Ha, dec);
+      if(Math.hypot(pt.x-CX,pt.y-CY)<=RTYM+4) pts.push(`${pt.x.toFixed(1)},${pt.y.toFixed(1)}`);
+    }
+    if(pts.length>2) el('polyline',{points:pts.join(' '),class:'azim'},tympG);
+  }
+
+  // Horizon East / West labels
+  const pE=proj(-90,0), pW=proj(90,0);
+  el('text',{x:pE.x+10,y:pE.y-5,style:'font-size:10px;fill:var(--verdigris);font-weight:500'},tympG).textContent='East';
+  el('text',{x:pW.x-10,y:pW.y-5,'text-anchor':'end',style:'font-size:10px;fill:var(--verdigris);font-weight:500'},tympG).textContent='West';
+}
+
+// Build the Rete once in equatorial coordinates (RA=0 pointing UP/-y; rotating rete by +LST places meridian at RA=LST!)
+// Wait: let's check rotation sign!
+// A star with RA has Hour Angle HA = LST - RA.
+// In proj(HA, dec): x = CX + r*sin(HA), y = CY - r*cos(HA).
+// So if in rete-local coordinates we place a star at angle (-RA) (i.e. x = CX + r*sin(-RA), y = CY - r*cos(-RA)),
+// then rotating reteG clockwise by (+LST) puts the star at angle (LST - RA) = HA! Exact!!
+let starEls=[], sunMarker=null, sunHalo=null;
+function buildRete(){
+  reteG.innerHTML=''; starEls=[];
+  // Outer Capricorn supporting strap (partial ring for authenticity)
+  el('circle',{cx:CX,cy:CY,r:RTYM-3,class:'rete-band',stroke:'var(--brass)','stroke-dasharray':'280 80'},reteG);
+  // Equator supporting ring
+  el('circle',{cx:CX,cy:CY,r:REQ,fill:'none',stroke:'var(--brass)','stroke-width':1.3,opacity:.55},reteG);
+
+  // Ecliptic circle: passes through (RA=90°, dec=+23.44°) [Summer Solstice] and (RA=270°, dec=-23.44°) [Winter Solstice]
+  const pSum=proj(-90, OBL), pWin=proj(-270, -OBL); // local angle = -RA
+  const ecx=(pSum.x+pWin.x)/2, ecy=(pSum.y+pWin.y)/2, er=Math.hypot(pSum.x-pWin.x,pSum.y-pWin.y)/2;
+  el('circle',{cx:ecx,cy:ecy,r:er,class:'ecliptic'},reteG);
+  el('circle',{cx:ecx,cy:ecy,r:er+4.5,class:'ecliptic-rim'},reteG);
+  el('circle',{cx:ecx,cy:ecy,r:er-4.5,class:'ecliptic-rim'},reteG);
+
+  // Zodiac divisions & labels along ecliptic
+  for(let z=0;z<12;z++){
+    const lam0=z*30, lamMid=lam0+15;
+    const ptAt=lam=>{
+      const l=lam*DEG, e=OBL*DEG;
+      const dec=Math.asin(Math.sin(e)*Math.sin(l))*RAD;
+      const ra=mod(Math.atan2(Math.cos(e)*Math.sin(l),Math.cos(l))*RAD,360);
+      return proj(-ra, dec);
+    };
+    const p=ptAt(lam0), pm=ptAt(lamMid);
+    const dx=p.x-ecx, dy=p.y-ecy, dl=Math.hypot(dx,dy);
+    el('line',{x1:p.x-dx/dl*4.5,y1:p.y-dy/dl*4.5,x2:p.x+dx/dl*4.5,y2:p.y+dy/dl*4.5,stroke:'var(--brass)','stroke-width':1.2},reteG);
+    const dmx=pm.x-ecx, dmy=pm.y-ecy, dml=Math.hypot(dmx,dmy);
+    const tx=pm.x+dmx/dml*13, ty=pm.y+dmy/dml*13;
+    el('text',{x:tx,y:ty+3,'text-anchor':'middle',class:'zod-lab'},reteG).textContent=ZODIAC[z];
+  }
+
+  // Star pointers
+  STARS.forEach((s,idx)=>{
+    const p=proj(-s.ra*15, s.dec);
+    if(Math.hypot(p.x-CX,p.y-CY)>RTYM-2) return;
+    // Small curved brass pointer pointing inward/toward star tip
+    const ang=Math.atan2(p.y-CY,p.x-CX);
+    const bx=p.x-Math.cos(ang)*14, by=p.y-Math.sin(ang)*14;
+    const px=-Math.sin(ang)*3.6, py=Math.cos(ang)*3.6;
+    const g=el('g',{},reteG);
+    const ptr=el('path',{d:`M${p.x.toFixed(1)} ${p.y.toFixed(1)} L${(bx+px).toFixed(1)} ${(by+py).toFixed(1)} L${(bx-px).toFixed(1)} ${(by-py).toFixed(1)} Z`,class:'star-ptr'},g);
+    const dot=el('circle',{cx:p.x,cy:p.y,r:2.2,fill:'var(--ink)'},g);
+    const lab=el('text',{x:p.x+Math.cos(ang)*7,y:p.y+Math.sin(ang)*7+3,'text-anchor':Math.cos(ang)<0?'end':'start',class:'star-lab'},g);
+    lab.textContent=s.name;
+    starEls[idx]={ptr,dot,lab};
+  });
+
+  // Sun marker on the ecliptic (updated when day changes)
+  sunHalo=el('circle',{r:8,fill:'var(--red)',opacity:.22},reteG);
+  sunMarker=el('circle',{r:4.5,class:'sun-dot'},reteG);
+}
+
+// Build Rule (Ostensor)
+el('rect',{x:CX-6,y:CY-RMAT+6,width:12,height:RMAT*2-12,rx:3,class:'rule-bar'},ruleG);
+el('line',{x1:CX,y1:CY-RMAT,x2:CX,y2:CY+RMAT,class:'hair'},ruleG);
+el('circle',{cx:CX,cy:CY-RMAT+24,r:8,class:'handle'},ruleG);
+el('circle',{cx:CX,cy:CY,r:10,class:'pin'});
+
+// State
+let doy=172, lat=36.4, lstDeg=0, ruleDeg=0, starIdx=0, spinning=false, drag=null;
+
+function syncRuleToSun(){
+  const sp=sunPos(doy);
+  ruleDeg=mod(lstDeg-sp.ra,360);
+}
+function setSolarTime(solarHours){
+  const sp=sunPos(doy);
+  const sunHA=(solarHours-12)*15;
+  lstDeg=mod(sp.ra+sunHA,360);
+  ruleDeg=mod(sunHA,360);
+}
+
+function upd(){
+  const sp=sunPos(doy);
+  // Position Sun on ecliptic in rete local coords
+  const ps=proj(-sp.ra, sp.dec);
+  sunMarker.setAttribute('cx',ps.x); sunMarker.setAttribute('cy',ps.y);
+  sunHalo.setAttribute('cx',ps.x); sunHalo.setAttribute('cy',ps.y);
+
+  reteG.setAttribute('transform',`rotate(${lstDeg.toFixed(3)} ${CX} ${CY})`);
+  ruleG.setAttribute('transform',`rotate(${ruleDeg.toFixed(3)} ${CX} ${CY})`);
+
+  starEls.forEach((o,i)=>{
+    if(!o) return;
+    o.ptr.classList.toggle('hi',i===starIdx);
+    o.lab.classList.toggle('hi',i===starIdx);
+  });
+
+  // Solar time & Sun alt/az
+  const sunHA=mod(lstDeg-sp.ra+180,360)-180; // -180..+180
+  const solarHrs=mod(12+sunHA/15,24);
+  const sunAA=altAz(sunHA, sp.dec, lat);
+  $('dayLab').textContent=doyLabel(doy);
+  $('rTime').textContent=fmtHM(solarHrs);
+  $('rSun').textContent=sunAA.alt>=-0.5?`${sunAA.alt.toFixed(1)}° · ${Math.round(sunAA.az)}° ${compass(sunAA.az)}`:`Below horizon (${sunAA.alt.toFixed(1)}°)`;
+
+  // Sunrise / sunset from cos(H0) = -tan(lat)*tan(dec)
+  const cosH0=-Math.tan(lat*DEG)*Math.tan(sp.dec*DEG);
+  if(cosH0<-1) $('rRise').textContent='Midnight sun';
+  else if(cosH0>1) $('rRise').textContent='Polar night';
+  else {
+    const halfDay=Math.acos(cosH0)*RAD/15;
+    $('rRise').textContent=`${fmtHM(12-halfDay)} / ${fmtHM(12+halfDay)} (${(2*halfDay).toFixed(1)}h)`;
+  }
+
+  // Highlighted star
+  const st=STARS[starIdx];
+  const stHA=mod(lstDeg-st.ra*15+180,360)-180;
+  const stAA=altAz(stHA, st.dec, lat);
+  $('rStarTitle').textContent=`${st.name} altitude & azimuth`;
+  $('rStar').textContent=stAA.alt>=0?`${stAA.alt.toFixed(1)}° · ${Math.round(stAA.az)}° ${compass(stAA.az)}`:`Below horizon (${stAA.alt.toFixed(1)}°)`;
+}
+
+// Pointer dragging: grab near the rule to turn the rule, otherwise turn the rete
+const pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())};
+const ang=p=>mod(Math.atan2(p.x-CX,CY-p.y)*RAD,360);
+function angDiff(a,b){return ((a-b+540)%360)-180}
+
+svg.addEventListener('pointerdown',e=>{
+  const p=pt(e), a=ang(p);
+  const dRule=Math.min(Math.abs(angDiff(a,ruleDeg)),Math.abs(angDiff(a,mod(ruleDeg+180,360))));
+  if(dRule<8 && Math.hypot(p.x-CX,p.y-CY)>16){
+    drag={mode:'rule',start:a,val0:ruleDeg};
+  } else {
+    drag={mode:'rete',start:a,val0:lstDeg,rule0:ruleDeg,follow:Math.abs(angDiff(ruleDeg,mod(lstDeg-sunPos(doy).ra,360)))<6};
+  }
+  if(spinning){spinning=false;$('spinBtn').setAttribute('aria-pressed','false')}
+  svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener('pointermove',e=>{
+  if(!drag) return;
+  const da=angDiff(ang(pt(e)),drag.start);
+  if(drag.mode==='rule') ruleDeg=mod(drag.val0+da,360);
+  else {
+    lstDeg=mod(drag.val0+da,360);
+    if(drag.follow) syncRuleToSun();
+  }
+  upd();
+});
+const end=()=>{drag=null};
+svg.addEventListener('pointerup',end); svg.addEventListener('pointercancel',end);
+
+// Controls
+$('day').addEventListener('input',e=>{
+  const prevSun=sunPos(doy).ra;
+  const solarHrs=mod(12+(mod(lstDeg-prevSun+180,360)-180)/15,24);
+  doy=+e.target.value;
+  setSolarTime(solarHrs);
+  upd();
+});
+$('lat').addEventListener('change',e=>{lat=+e.target.value;drawTympan(lat);upd()});
+$('starSel').addEventListener('change',e=>{starIdx=+e.target.value;upd()});
+$('nowBtn').addEventListener('click',()=>{
+  const n=new Date(), start=new Date(n.getFullYear(),0,0);
+  doy=Math.min(365,Math.max(1,Math.floor((n-start)/86400000)));
+  $('day').value=doy;
+  setSolarTime(n.getHours()+n.getMinutes()/60);
+  upd();
+});
+$('spinBtn').addEventListener('click',()=>{
+  spinning=!spinning;
+  $('spinBtn').setAttribute('aria-pressed',String(spinning));
+  if(spinning) requestAnimationFrame(spinStep);
+});
+let lastT=0;
+function spinStep(t){
+  if(!spinning){lastT=0;return}
+  if(lastT){
+    const dt=Math.min(0.1,(t-lastT)/1000);
+    lstDeg=mod(lstDeg+dt*24,360); // 15s per full day
+    syncRuleToSun();
+    upd();
+  }
+  lastT=t;
+  requestAnimationFrame(spinStep);
+}
+
+// Smooth tween for walkthrough
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let twId=0;
+function tweenTo({d=doy, la=lat, hr, star=starIdx, ruleToStar=false}){
+  if(spinning){spinning=false;$('spinBtn').setAttribute('aria-pressed','false')}
+  const my=++twId;
+  if(la!==lat){lat=la;$('lat').value=String(la);drawTympan(lat)}
+  doy=d; $('day').value=d;
+  starIdx=star; $('starSel').value=String(star);
+  const sp=sunPos(doy);
+  const targetLst=mod(sp.ra+(hr-12)*15,360);
+  const targetRule=ruleToStar?mod(targetLst-STARS[star].ra*15,360):mod((hr-12)*15,360);
+  const l0=lstDeg, r0=ruleDeg, dl=angDiff(targetLst,l0), dr=angDiff(targetRule,r0);
+  const t0=performance.now(), D=reduce?0:700;
+  function step(t){
+    if(my!==twId) return;
+    const k=D?Math.min(1,(t-t0)/D):1, e=k<.5?2*k*k:1-((-2*k+2)**2)/2;
+    lstDeg=mod(l0+dl*e,360); ruleDeg=mod(r0+dr*e,360);
+    upd();
+    if(k<1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+drawTympan(lat);
+buildRete();
+setSolarTime(14.5);
+upd();
+
+walkthrough({
+  mount:'#walk',
+  title:'Summer solstice over Taos',
+  scenario:'It is June 21 in Taos, New Mexico (36.4°N). When does the Sun rise, how high does it climb at noon, and where will Vega sit in the evening sky at 22:00?',
+  steps:[
+    {text:'<p>The brass plate beneath is engraved for <b>36.4°N (Taos)</b>. Set the date to <b>June 21</b>: the red Sun dot now sits at the top of the ecliptic ring (the Tropic of Cancer), its northernmost reach of the year.</p>', apply:()=>tweenTo({d:172,la:36.4,hr:12,star:0})},
+    {text:'<p>At <b>solar noon (12:00)</b>, the Sun dot sits directly on the vertical meridian line, above the 70° almucantar at <b>77.0° altitude</b>—nearly overhead in the Taos summer sky.</p>', apply:()=>tweenTo({d:172,la:36.4,hr:12,star:0})},
+    {text:'<p>To find <b>sunrise</b>, turn the rete counter-clockwise until the red Sun dot touches the eastern teal horizon curve. Read the rule on the outer hour ring: about <b>04:44 solar time</b>—giving 14.5 hours of daylight.</p>', apply:()=>tweenTo({d:172,la:36.4,hr:4.74,star:0})},
+    {text:'<p>Now turn the sky forward to <b>22:00</b>. The Sun has dipped well below the northwestern horizon, and the summer stars have swung high into the east.</p>', apply:()=>tweenTo({d:172,la:36.4,hr:22,star:0})},
+    {text:'<p>Swing the red rule across <b>Vega</b> (highlighted in red). On the teal rings beneath its brass tip, Vega sits at <b>55° altitude</b> in the east-northeast—easy to spot high over the Sangre de Cristo mountains.</p>', apply:()=>tweenTo({d:172,la:36.4,hr:22,star:0,ruleToStar:true})},
+    {text:'<p>Now compare <b>December 21</b> at noon without leaving Taos: the Sun sits on the outer Tropic of Capricorn ring and only climbs to <b>30.2°</b>, with less than 9.7 hours of daylight.</p>', apply:()=>tweenTo({d:355,la:36.4,hr:12,star:6})}
+  ]
+});
+</script>
+</body>
+</html>

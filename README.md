@@ -2,7 +2,7 @@
 
 # Analog Instruments
 
-Working copies of the tools people used to calculate before electronics. You slide the rule, push the beads and turn the disc, and the answer shows up where it would on the real thing.
+Working copies of the tools people used to calculate and navigate before electronics. You slide the rule, push the beads, turn the brass rings and sight the stars, and the answer shows up where it would on the real thing.
 
 ### [Open the cabinet](https://nrico.github.io/analog-instruments/)
 
@@ -20,11 +20,23 @@ It runs in any modern browser, with nothing to install.
 | [**E6B flight computer**](https://nrico.github.io/analog-instruments/e6b.html) | The circular slide rule pilots use for speed, time and distance. | Taos to Albuquerque at 58 mph |
 | [**Planimeter**](https://nrico.github.io/analog-instruments/planimeter.html) | Trace an outline, and a rolling wheel measures the area inside. | How much grass seed for the lawn |
 
+### Sky and navigation
+
+| Instrument | How it works | Worked example |
+|---|---|---|
+| [**Astrolabe**](https://nrico.github.io/analog-instruments/astrolabe.html) | A stereographic projection of the sky with a rotating star map (rete) and rule. | Summer solstice over Taos |
+| [**Sextant**](https://nrico.github.io/analog-instruments/sextant.html) | Double-reflection mirrors bring the Sun or a star down to kiss the sea horizon. | Finding your latitude at sea at noon |
+| [**Quadrant**](https://nrico.github.io/analog-instruments/quadrant.html) | A quarter circle with a swinging plumb line and inlaid shadow square. | Measuring a tower with the shadow square |
+| [**Cross-staff**](https://nrico.github.io/analog-instruments/cross-staff.html) | Slide a crosspiece along a cotangent scale until it spans horizon to star. | Sighting Polaris off the Azores |
+| [**Nocturnal**](https://nrico.github.io/analog-instruments/nocturnal.html) | Peer at Polaris and align the brass arm with the Big Dipper’s Pointers. | Telling time on an October night |
+| [**Sundial**](https://nrico.github.io/analog-instruments/sundial.html) | A horizontal dial laid out for your latitude, with Equation of Time and gnomon profile. | A horizontal sundial for Taos (36.4°N) |
+| [**Armillary sphere**](https://nrico.github.io/analog-instruments/armillary-sphere.html) | Orbitable 3D brass rings for the equator, tilted ecliptic, tropics and local horizon. | Why summer days are long and winter days are short |
+
 Each worked example goes one step at a time and moves the instrument for you, so you can see why the answer lands where it does. They suit a classroom as well as a curious evening.
 
-The cabinet also lists 30 more instruments that aren't built yet, from an astrolabe to a storm glass.
+The cabinet also lists 23 more instruments that aren't built yet, from a carpenter's square to a storm glass.
 
-These are for learning. Please don't plan a real flight with the E6B.
+These are for learning. Please don't plan a real flight with the E6B or navigate a ship by browser sextant.
 
 ## Run it yourself
 

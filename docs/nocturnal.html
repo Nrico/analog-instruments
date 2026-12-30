@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nocturnal · Analog instruments</title>
+<link rel="stylesheet" href="instruments.css">
+<style>
+.stage svg{max-width:650px}
+.sky-disk{fill:var(--ink);opacity:.92}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .sky-disk{fill:#0A1014;opacity:1}}
+:root[data-theme="dark"] .sky-disk{fill:#0A1014;opacity:1}
+.const-line{stroke:rgba(220,227,222,.35);stroke-width:1.4;fill:none}
+.star-dot{fill:#F3EFE4}
+.star-ptr{fill:#F4C86A;stroke:#fff;stroke-width:1}
+.star-name{font-size:10.5px;fill:#D8E2DD;font-style:italic}
+.cal-ring{fill:var(--wood);stroke:var(--ink);stroke-width:2}
+.hr-wheel{fill:var(--paper);stroke:var(--brass);stroke-width:1.8;cursor:grab}
+.hr-wheel:active{cursor:grabbing}
+.alidade{fill:var(--brass-tint);stroke:var(--brass);stroke-width:2;cursor:grab}
+.alidade:active{cursor:grabbing}
+.handle-body{fill:var(--wood);stroke:var(--ink);stroke-width:2}
+.peep{fill:#0A1014;stroke:var(--brass);stroke-width:4}
+.polaris{fill:#FFF7D6}
+.tooth-lab{font-size:11px;fill:var(--ink);font-weight:500}
+.mon-lab{font-size:11px;fill:var(--ink);font-weight:500}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a href="index.html">Analog instruments</a><span>Sky and navigation</span></header>
+<h1>Nocturnal</h1>
+<p class="lede">The night clock of Renaissance sailors. Hold the handle straight down, peer at Polaris through the central brass rivet, set the inner hour wheel’s pointer lug to today’s date, and swing the long brass alidade to line up with the two Pointer stars of the Big Dipper. Read the hour where the arm crosses the toothed wheel.</p>
+
+<div class="controls">
+  <label>Date <input id="day" type="range" min="1" max="365" value="105" style="width:8.5rem"> <span id="dayLab" style="min-width:4.4rem;display:inline-block">Apr 15</span></label>
+  <label>True sky time <input id="skyHr" type="range" min="0" max="23.75" value="22.5" step="0.25" style="width:8.5rem"> <span id="skyLab" style="min-width:3.6rem;display:inline-block">22:30</span></label>
+  <button id="alignBtn">Auto-align instrument</button>
+  <button id="spinBtn" aria-pressed="false">Watch the night turn</button>
+</div>
+<p class="hint" id="msg">Drag the white toothed inner wheel to align its red “Pointers” tooth with the date on the outer brass ring, then drag the red-lined alidade onto the gold Pointer stars (Dubhe &amp; Merak) in the sky ring.</p>
+
+<div class="stage"><svg id="noc" viewBox="0 0 650 720" role="img" aria-label="Brass nocturnal with rotating circumpolar sky, toothed hour wheel, and alidade"></svg></div>
+
+<div class="readout">
+  <div><span>Date index set to</span><b id="rDate"></b></div>
+  <div><span>Alidade reading (time)</span><b id="rRead"></b></div>
+  <div><span>Alignment with Big Dipper</span><b id="rMatch"></b></div>
+  <div><span>Pointers’ sky angle</span><b id="rAng"></b></div>
+</div>
+
+<div id="walk"></div>
+
+<section class="notes">
+  <h2>The sky as a 24-hour clock</h2>
+  <p>Because Earth spins once every 23 hours 56 minutes relative to the stars, the Big Dipper’s two outer bowl stars—Dubhe and Merak, the Pointers—wheel counter-clockwise around Polaris like a single giant clock hand. Around March 6 they stand straight above Polaris at midnight. Every month later, Earth’s orbit shifts them 30° (two hours) farther counter-clockwise at midnight.</p>
+  <h2>Telling time in pitch darkness by touch</h2>
+  <p>Notice the 24 scalloped brass teeth around the inner wheel, with longer lugs at 12 midnight and 12 noon. A sailor on night watch set the date lug below decks by lantern light. Out on the dark deck, there was no need to light a match and ruin night vision: you sighted Polaris through the center hole, swung the arm onto the Pointers, and counted teeth with your thumb from the 12-o’clock lug to the arm.</p>
+</section>
+</div>
+
+<script src="walkthrough.js"></script>
+<script>
+const NS='http://www.w3.org/2000/svg', svg=document.getElementById('noc');
+const el=(t,a,p=svg)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
+const $=id=>document.getElementById(id);
+const DEG=Math.PI/180, RAD=180/Math.PI;
+const mod=(a,n)=>((a%n)+n)%n;
+const angDiff=(a,b)=>((a-b+540)%360)-180;
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MDAYS=[31,28,31,30,31,30,31,31,30,31,30,31];
+function doyLabel(d){let r=Math.round(mod(d-1,365))+1; for(let m=0;m<12;m++){if(r<=MDAYS[m]) return `${MONTHS[m]} ${r}`; r-=MDAYS[m]} return 'Dec 31'}
+function fmtHM(h){const m=Math.round(mod(h,24)*60)%1440; return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`}
+
+const CX=325, CY=320, RSKY=306, RCAL=216, RHR=164, RHOLE=18;
+
+// 1. Circumpolar night sky disk behind the nocturnal
+el('circle',{cx:CX,cy:CY,r:RSKY,class:'sky-disk'});
+const skyG=el('g',{});
+
+// Real circumpolar constellations positioned in polar coords around Polaris!
+// Convention: angle 0° = straight UP (-y), increasing COUNTER-CLOCKWISE (the true sky direction around Polaris!)
+// Let skyAng = 0 when Dubhe/Merak (RA ~11.0h) sit straight UP above Polaris!
+// Relative to Pointers (RA = 11.0h), any star with (RA_h, dec) sits at:
+// radius = (90 - dec) * scale, angle_ccw = (11.0 - RA_h)*15? Wait:
+// As sidereal time increases, stars move COUNTER-CLOCKWISE around Polaris in the northern sky.
+// If RA_star > RA_pointers, it trails BEHIND the pointers -> clockwise -> smaller ccw angle!
+// So relative angle (ccw from straight UP) = (11.0 - ra_h) * 15!
+const SCALE=6.9; // px per degree from Polaris (Big Dipper at dec~62°..50° -> r ~ 195..275 px, nicely outside RCAL=216!)
+function skyPt(raH, dec){
+  const r=(90-dec)*SCALE;
+  const a=(11.0-raH)*15*DEG; // ccw from UP
+  return {x:CX-r*Math.sin(a), y:CY-r*Math.cos(a)};
+}
+const DIPPER=[
+  {name:'Dubhe',  ra:11.06, dec:61.75, ptr:true},
+  {name:'Merak',  ra:11.03, dec:56.38, ptr:true},
+  {name:'Phecda', ra:11.90, dec:53.69},
+  {name:'Megrez', ra:12.26, dec:57.03},
+  {name:'Alioth', ra:12.90, dec:55.96},
+  {name:'Mizar',  ra:13.40, dec:54.93},
+  {name:'Alkaid', ra:13.79, dec:49.31}
+];
+const CASS=[
+  {ra:0.15, dec:59.15},{ra:0.68, dec:56.54},{ra:0.95, dec:60.72},{ra:1.43, dec:60.24},{ra:1.91, dec:63.67}
+];
+// Draw Big Dipper lines (bowl + handle)
+const dp=DIPPER.map(s=>skyPt(s.ra,s.dec));
+el('polyline',{points:[dp[0],dp[1],dp[2],dp[3],dp[0]].map(p=>`${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '),class:'const-line'},skyG);
+el('polyline',{points:[dp[3],dp[4],dp[5],dp[6]].map(p=>`${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '),class:'const-line'},skyG);
+// Highlight pointer line toward Polaris
+el('line',{x1:dp[1].x,y1:dp[1].y,x2:CX,y2:CY,stroke:'#F4C86A','stroke-width':1,'stroke-dasharray':'3 4',opacity:.55},skyG);
+DIPPER.forEach((s,i)=>{
+  const p=dp[i];
+  el('circle',{cx:p.x,cy:p.y,r:s.ptr?5.2:3.2,class:s.ptr?'star-ptr':'star-dot'},skyG);
+  if(s.ptr) el('text',{x:p.x+9,y:p.y+4,class:'star-name',style:'fill:#F4C86A'},skyG).textContent=s.name;
+});
+el('text',{x:dp[4].x,y:dp[4].y-12,'text-anchor':'middle',class:'star-name'},skyG).textContent='Big Dipper';
+
+// Cassiopeia W on opposite side
+const cp=CASS.map(s=>skyPt(s.ra,s.dec));
+el('polyline',{points:cp.map(p=>`${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '),class:'const-line'},skyG);
+cp.forEach(p=>el('circle',{cx:p.x,cy:p.y,r:2.8,class:'star-dot'},skyG));
+el('text',{x:cp[2].x,y:cp[2].y-10,'text-anchor':'middle',class:'star-name'},skyG).textContent='Cassiopeia';
+
+// Faint background stars
+for(let i=0;i<60;i++){
+  const a=i*2.39996, r=222+(i*37)%80;
+  el('circle',{cx:CX+Math.cos(a)*r,cy:CY+Math.sin(a)*r,r:(i%3===0?1.5:0.9),fill:'#E6ECE8',opacity:.45},skyG);
+}
+
+// 2. Fixed handle & outer Calendar Plate
+el('path',{d:`M${CX-24} ${CY+RCAL-10} L${CX-30} ${CY+RCAL+145} Q${CX} ${CY+RCAL+166} ${CX+30} ${CY+RCAL+145} L${CX+24} ${CY+RCAL-10} Z`,class:'handle-body'});
+el('circle',{cx:CX,cy:CY+RCAL+115,r:10,fill:'var(--paper-2)',stroke:'var(--brass)','stroke-width':2});
+el('text',{x:CX,y:CY+RCAL+66,'text-anchor':'middle',class:'lab',style:'font-style:italic;fill:var(--ink-soft)'},svg).textContent='Hold straight down';
+
+el('circle',{cx:CX,cy:CY,r:RCAL,class:'cal-ring'});
+el('circle',{cx:CX,cy:CY,r:RHR+6,fill:'none',stroke:'var(--ink)','stroke-width':1});
+
+// Calendar scale on outer ring!
+// Reference: On March 6 (doy=65), Pointers are at 0° (straight UP) at Midnight (00:00).
+// On a real nocturnal, if the date lug sits at the top (0°) on March 6, where should April 6 sit?
+// On April 6 at midnight, Pointers have already moved 30° COUNTER-CLOCKWISE (to -30° CW / +30° CCW)!
+// So 12 Midnight on the inner wheel must also rotate 30° COUNTER-CLOCKWISE!
+// Therefore, the calendar months run COUNTER-CLOCKWISE around the outer ring, with March 6 at the top (0°)!
+// Let's double check!
+// Date angle (measured CCW from UP): dateAng(doy) = (doy - 65) * 360 / 365.
+// Sky angle of Pointers (measured CCW from UP): skyAng(doy, hr) = dateAng(doy) + hr * 15.
+// Wait: at hr = 0 (midnight) on March 6 (doy=65): dateAng = 0°, skyAng = 0° (UP)!
+// At hr = 2 (2 AM) on March 6: skyAng = +30° CCW (2 hours past top)!
+// On April 6 (doy=96) at midnight (hr=0): dateAng = +30.6° CCW, skyAng = +30.6° CCW!
+// Now rotate the inner Hour Wheel so its "12 Midnight / Pointers" tooth sits at dateAng(doy) CCW!
+// Then the 24-hour marks on the wheel ALSO run COUNTER-CLOCKWISE: 0h at 0° (lug), 1h at +15° CCW, 2h at +30° CCW, ..., 22h at -30° CCW!
+// Check: On Oct 15 (doy=288) at 22:30 (hr=22.5):
+// dateAng = (288-65)*360/365 = 219.9° CCW.
+// skyAng = 219.9° + 22.5*15 = 557.4° ≡ 197.4° CCW.
+// Angle from Date Lug (0h) to Alidade (on Pointers at skyAng): mod(skyAng - dateAng, 360) = 337.5° -> /15 = 22.5 = 22:30!!
+// THAT GEOMETRY IS 100% EXACT TO A REAL 16TH-CENTURY NOCTURNAL!!
+const REF_DOY=65; // March 6
+const doyToCCW=d=>mod((d-REF_DOY)*360/365,360);
+const ccwToDoy=a=>mod(Math.round(REF_DOY + mod(a,360)*365/360)-1,365)+1;
+const ccwPt=(degCCW,r)=>{const a=degCCW*DEG; return {x:CX-r*Math.sin(a), y:CY-r*Math.cos(a)}};
+
+let calD='';
+let cumD=0;
+for(let m=0;m<12;m++){
+  const a0=doyToCCW(cumD+1), aMid=doyToCCW(cumD+MDAYS[m]/2);
+  const p1=ccwPt(a0,RHR+6), p2=ccwPt(a0,RCAL);
+  calD+=`M${p1.x.toFixed(1)} ${p1.y.toFixed(1)}L${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  // 5-day ticks
+  for(let d=5;d<MDAYS[m];d+=5){
+    const ad=doyToCCW(cumD+d);
+    const q1=ccwPt(ad,RHR+6), q2=ccwPt(ad,RHR+(d%10===0?16:11));
+    calD+=`M${q1.x.toFixed(1)} ${q1.y.toFixed(1)}L${q2.x.toFixed(1)} ${q2.y.toFixed(1)}`;
+  }
+  const pm=ccwPt(aMid,RCAL-18);
+  el('text',{x:pm.x,y:pm.y+4,'text-anchor':'middle',class:'mon-lab'}).textContent=MONTHS[m];
+  cumD+=MDAYS[m];
+}
+el('path',{d:calD,class:'tick'});
+
+// 3. Rotating Inner 24-Hour Toothed Wheel (Volvelle)
+const wheelG=el('g',{style:'cursor:grab'});
+// Build scalloped 24-tooth brass wheel path + long pointer lug at 0h (UP)
+let toothPts=[];
+for(let h=0;h<24;h++){
+  const a0=h*15, aTip=a0, aMid=a0+7.5;
+  const rOut=h===0?RHR+18:(h===12?RHR+12:RHR+4);
+  const pOut=ccwPt(aTip,rOut), pIn=ccwPt(aMid,RHR-7);
+  toothPts.push(`${pOut.x.toFixed(1)},${pOut.y.toFixed(1)}`,`${pIn.x.toFixed(1)},${pIn.y.toFixed(1)}`);
+}
+el('polygon',{points:toothPts.join(' '),class:'hr-wheel'},wheelG);
+el('circle',{cx:CX,cy:CY,r:RHR-12,fill:'none',stroke:'var(--rule)','stroke-width':1},wheelG);
+
+// Red index triangle on 0h lug ("Pointers · Date")
+const lugTip=ccwPt(0,RHR+17), lugL=ccwPt(-3.5,RHR-4), lugR=ccwPt(3.5,RHR-4);
+el('polygon',{points:`${lugTip.x.toFixed(1)},${lugTip.y.toFixed(1)} ${lugL.x.toFixed(1)},${lugL.y.toFixed(1)} ${lugR.x.toFixed(1)},${lugR.y.toFixed(1)}`,fill:'var(--red)'},wheelG);
+el('text',{x:CX,y:CY-RHR+52,'text-anchor':'middle',style:'font-size:9px;fill:var(--red);font-weight:500'},wheelG).textContent='DATE LUG';
+
+// Hour ticks & numbers (CCW: 0..23)
+let hrD='';
+for(let h=0;h<24;h++){
+  const a=h*15;
+  const p1=ccwPt(a,RHR-12), p2=ccwPt(a,RHR-22);
+  hrD+=`M${p1.x.toFixed(1)} ${p1.y.toFixed(1)}L${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  const pl=ccwPt(a,RHR-33);
+  const lbl=h===0?'12':h===12?'12':String(h>12?h-12:h);
+  el('text',{x:pl.x,y:pl.y+4,'text-anchor':'middle',class:'tooth-lab',style:h===0||h===12?'fill:var(--red)':''},wheelG).textContent=lbl;
+}
+el('path',{d:hrD,class:'tick'},wheelG);
+el('text',{x:CX,y:CY+72,'text-anchor':'middle',style:'font-size:10px;fill:var(--ink-soft);font-style:italic'},wheelG).textContent='Noon';
+el('text',{x:CX,y:CY-62,'text-anchor':'middle',style:'font-size:10px;fill:var(--red);font-style:italic'},wheelG).textContent='Midnight';
+
+// 4. Rotating Brass Alidade (sighting arm extending out into the sky ring!)
+const aliG=el('g',{class:'alidade'});
+el('path',{d:`M${CX} ${CY-RHOLE} L${CX} ${CY-RSKY+10} L${CX+16} ${CY-RSKY+26} L${CX+14} ${CY-RHOLE} Z`,class:'alidade'},aliG);
+el('line',{x1:CX,y1:CY-RHOLE,x2:CX,y2:CY-RSKY+8,class:'hair'},aliG);
+el('circle',{cx:CX,cy:CY-RSKY+38,r:9,class:'handle'},aliG);
+
+// Center sight-hole with Polaris gleaming right in the middle!
+el('circle',{cx:CX,cy:CY,r:RHOLE,class:'peep'});
+el('circle',{cx:CX,cy:CY,r:4.5,class:'polaris'});
+el('circle',{cx:CX,cy:CY,r:9,fill:'#FFF7D6',opacity:.22});
+
+// State (all angles in CCW degrees from straight UP)
+let doy=105;            // Apr 15 (Big Dipper high in the clear sky!)
+let skyHr=22.5;         // 22:30 true local solar time
+let wheelCCW=doyToCCW(doy); // user-rotatable hour wheel (Date Lug position)
+let aliCCW=mod(doyToCCW(doy)+skyHr*15-22,360); // start slightly off so user can align it
+let drag=null, spinning=false;
+
+function upd(){
+  const trueSkyCCW=mod(doyToCCW(doy)+skyHr*15,360);
+  // SVG rotate() is CLOCKWISE, so CCW angle `a` is `rotate(-a)`!
+  skyG.setAttribute('transform',`rotate(${(-trueSkyCCW).toFixed(3)} ${CX} ${CY})`);
+  wheelG.setAttribute('transform',`rotate(${(-wheelCCW).toFixed(3)} ${CX} ${CY})`);
+  aliG.setAttribute('transform',`rotate(${(-aliCCW).toFixed(3)} ${CX} ${CY})`);
+
+  $('dayLab').textContent=doyLabel(doy);
+  $('skyLab').textContent=fmtHM(skyHr);
+
+  const setDoy=ccwToDoy(wheelCCW);
+  const readHr=mod((aliCCW-wheelCCW)/15,24);
+  const errAli=angDiff(aliCCW,trueSkyCCW);
+  const errDate=angDiff(wheelCCW,doyToCCW(doy));
+
+  $('rDate').textContent=doyLabel(setDoy);
+  $('rRead').textContent=fmtHM(readHr);
+  if(Math.abs(errAli)<3 && Math.abs(errDate)<3) $('rMatch').textContent='Aligned ✓';
+  else if(Math.abs(errDate)>=3) $('rMatch').textContent='Set Date Lug to today’s date';
+  else $('rMatch').textContent=`Alidade ${Math.abs(errAli).toFixed(0)}° off Pointers`;
+  $('rAng').textContent=`${Math.round(trueSkyCCW)}° CCW from top`;
+}
+
+// Pointer drag: near alidade drags alidade; inside hour wheel drags wheel
+const pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())};
+const ccwOf=p=>mod(Math.atan2(CX-p.x, CY-p.y)*RAD,360);
+
+svg.addEventListener('pointerdown',e=>{
+  const p=pt(e), r=Math.hypot(p.x-CX,p.y-CY), a=ccwOf(p);
+  if(spinning){spinning=false;$('spinBtn').setAttribute('aria-pressed','false')}
+  const dAli=Math.abs(angDiff(a,aliCCW));
+  if(r>RHOLE && (dAli<12 || r>RHR+16)){
+    drag={mode:'ali',start:a,val0:aliCCW};
+  } else if(r>RHOLE && r<=RHR+16){
+    drag={mode:'wheel',start:a,val0:wheelCCW};
+  } else return;
+  svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener('pointermove',e=>{
+  if(!drag) return;
+  const da=angDiff(ccwOf(pt(e)),drag.start);
+  if(drag.mode==='ali') aliCCW=mod(drag.val0+da,360);
+  else wheelCCW=mod(drag.val0+da,360);
+  upd();
+});
+const end=()=>{drag=null};
+svg.addEventListener('pointerup',end); svg.addEventListener('pointercancel',end);
+
+$('day').addEventListener('input',e=>{doy=+e.target.value;upd()});
+$('skyHr').addEventListener('input',e=>{skyHr=+e.target.value;upd()});
+
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let twId=0;
+function tweenTo({d=doy, hr=skyHr, wCCW, aCCW}){
+  if(spinning){spinning=false;$('spinBtn').setAttribute('aria-pressed','false')}
+  doy=d; $('day').value=d;
+  skyHr=hr; $('skyHr').value=hr;
+  const targetW=wCCW!==undefined?mod(wCCW,360):doyToCCW(doy);
+  const targetA=aCCW!==undefined?mod(aCCW,360):mod(doyToCCW(doy)+skyHr*15,360);
+  const my=++twId, w0=wheelCCW, a0=aliCCW, dw=angDiff(targetW,w0), da=angDiff(targetA,a0);
+  const t0=performance.now(), D=reduce?0:700;
+  function step(t){
+    if(my!==twId) return;
+    const k=D?Math.min(1,(t-t0)/D):1, e=k<.5?2*k*k:1-((-2*k+2)**2)/2;
+    wheelCCW=mod(w0+dw*e,360); aliCCW=mod(a0+da*e,360); upd();
+    if(k<1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+$('alignBtn').addEventListener('click',()=>tweenTo({}));
+
+let lastT=0;
+$('spinBtn').addEventListener('click',()=>{
+  spinning=!spinning;
+  $('spinBtn').setAttribute('aria-pressed',String(spinning));
+  if(spinning) requestAnimationFrame(spin);
+});
+function spin(t){
+  if(!spinning){lastT=0;return}
+  if(lastT){
+    const dt=Math.min(0.1,(t-lastT)/1000);
+    skyHr=mod(skyHr+dt*1.6,24);
+    $('skyHr').value=skyHr.toFixed(2);
+    wheelCCW=doyToCCW(doy);
+    aliCCW=mod(doyToCCW(doy)+skyHr*15,360);
+    upd();
+  }
+  lastT=t;
+  requestAnimationFrame(spin);
+}
+
+upd();
+
+walkthrough({
+  mount:'#walk',
+  title:'Telling time on an October night',
+  scenario:'It is October 15 and your watch has stopped. You step outside, sight Polaris through the brass center hole, and see the Big Dipper sitting low in the north.',
+  steps:[
+    {text:'<p>First, hold the handle straight down and center <b>Polaris</b> in the brass peephole. On <b>October 15</b>, the red Date Lug is still sitting back on March 6 at the top—so the clock is not yet set for autumn.</p>', apply:()=>tweenTo({d:288,hr:22.5,wCCW:0,aCCW:0})},
+    {text:'<p>Turn the toothed inner wheel until the red <b>Date Lug</b> points to <b>Oct 15</b> on the outer calendar ring. That adjusts for seven months of Earth’s orbit around the Sun.</p>', apply:()=>tweenTo({d:288,hr:22.5,wCCW:doyToCCW(288),aCCW:0})},
+    {text:'<p>Now swing the red-lined brass <b>alidade</b> around until its straight edge cuts right through the two gold Pointer stars, <b>Dubhe and Merak</b>.</p>', apply:()=>tweenTo({d:288,hr:22.5})},
+    {text:'<p>Read the inner toothed wheel where the alidade crosses it: one and a half teeth clockwise before the 12 Midnight lug—<b>22:30 (10:30 PM)</b>.</p>', apply:()=>tweenTo({d:288,hr:22.5})},
+    {text:'<p>Four hours later, at <b>02:30 AM</b>, the Dipper has wheeled 60° counter-clockwise up the eastern sky. Swing the alidade to follow it and the toothed wheel reads <b>02:30</b>—two and a half teeth past Midnight.</p>', apply:()=>tweenTo({d:288,hr:2.5})}
+  ]
+});
+</script>
+</body>
+</html>
