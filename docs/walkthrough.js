@@ -1,7 +1,8 @@
-/* Shared cabinet chrome, sticky workbench layout (graphic always stays visible),
-   tabbed Worked Example / Try It Yourself panel, tactile Web Audio, SVG depth,
-   and interactive practice challenges. */
+/* Shared cabinet chrome, historic museum plate numbers, SVG materiality kit
+   (boxwood, burnished brass, engraved ivory, lacquered bead, beveled glass),
+   sticky workbench layout, tabbed examples & challenges, and subtle Web Audio. */
 (function(){
+  const ROMAN = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV'];
   const CATALOG = [
     {file:'abacus.html',          name:'Abacus',              fam:'Calculating',        layout:'wide',  cue:'Click beads to move them to the beam'},
     {file:'slide-rule.html',      name:'Slide rule',          fam:'Calculating',        layout:'wide',  cue:'Drag the middle slide or the red hairline'},
@@ -26,8 +27,10 @@
     if(mode === 'light' || mode === 'dark') document.documentElement.setAttribute('data-theme', mode);
     else document.documentElement.removeAttribute('data-theme');
   }
+  const urlTheme = new URLSearchParams(location.search).get('theme');
   const savedTheme = (() => { try{ return localStorage.getItem(THEME_KEY); }catch(_){ return null; } })();
-  if(savedTheme) applyTheme(savedTheme);
+  if(urlTheme === 'light' || urlTheme === 'dark') applyTheme(urlTheme);
+  else if(savedTheme) applyTheme(savedTheme);
 
   function currentIsDark(){
     const attr = document.documentElement.getAttribute('data-theme');
@@ -115,7 +118,6 @@
     return () => { alive = false; };
   };
 
-  // ---- Subtle brass border pulse on .stage so visual changes are unmistakable ----
   let pulseTimer = null;
   function pulseStage(){
     const st = document.querySelector('.stage');
@@ -127,17 +129,26 @@
     pulseTimer = setTimeout(() => st.classList.remove('pulse'), 550);
   }
 
-  // ---- Header chrome (Theme & Sound toggles) ----
-  function enhanceHeader(isIndex){
+  // ---- Header chrome (Plate number, Theme & Sound toggles) ----
+  function enhanceHeader(idx){
     const top = document.querySelector('header.top');
     if(!top || top.dataset.enhanced) return;
     top.dataset.enhanced = '1';
+    const isIndex = idx < 0;
     const children = [...top.children];
     top.innerHTML = '';
     const left = document.createElement('div'); left.className = 'top-left';
     const right = document.createElement('div'); right.className = 'top-right';
+
     if(children[0]) left.appendChild(children[0]);
-    if(children[1]) right.appendChild(children[1]);
+    if(!isIndex){
+      const plate = document.createElement('span');
+      plate.className = 'plate-tag';
+      plate.textContent = `Plate ${ROMAN[idx]} · ${CATALOG[idx].fam}`;
+      left.appendChild(plate);
+    } else if(children[1]){
+      right.appendChild(children[1]);
+    }
 
     if(!isIndex){
       const sndBtn = document.createElement('button');
@@ -158,7 +169,7 @@
 
     const thBtn = document.createElement('button');
     thBtn.type = 'button'; thBtn.className = 'top-btn';
-    const syncTh = () => { thBtn.textContent = currentIsDark() ? 'Paper theme' : 'Night theme'; };
+    const syncTh = () => { thBtn.textContent = currentIsDark() ? 'Parchment' : 'Observatory'; };
     syncTh();
     thBtn.addEventListener('click', () => {
       const next = currentIsDark() ? 'light' : 'dark';
@@ -171,25 +182,63 @@
     top.append(left, right);
   }
 
-  // ---- Subtle SVG shadow defs & floating-part cues ----
-  function enhanceSVGs(cueText){
+  // ---- Shared SVG Materiality Kit (single hidden <svg> avoids duplicate IDs across multi-SVG pages) ----
+  function ensureSharedMaterialDefs(){
+    if(document.getElementById('cab-materials')) return;
     const NS = 'http://www.w3.org/2000/svg';
-    document.querySelectorAll('.stage svg').forEach(svg => {
-      if(svg.querySelector('#cab-shadow')) return;
-      let defs = svg.querySelector('defs');
-      if(!defs){ defs = document.createElementNS(NS, 'defs'); svg.prepend(defs); }
-      const flt = document.createElementNS(NS, 'filter');
-      flt.setAttribute('id', 'cab-shadow');
-      flt.setAttribute('x', '-15%'); flt.setAttribute('y', '-15%');
-      flt.setAttribute('width', '130%'); flt.setAttribute('height', '130%');
-      const fe = document.createElementNS(NS, 'feDropShadow');
-      fe.setAttribute('dx', '0'); fe.setAttribute('dy', '2.5');
-      fe.setAttribute('stdDeviation', '2.4');
-      fe.setAttribute('flood-color', '#0c151a');
-      fe.setAttribute('flood-opacity', '0.24');
-      flt.appendChild(fe);
-      defs.appendChild(flt);
+    const host = document.createElementNS(NS, 'svg');
+    host.id = 'cab-materials';
+    host.setAttribute('aria-hidden', 'true');
+    host.setAttribute('width', '0');
+    host.setAttribute('height', '0');
+    host.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
+    const defs = document.createElementNS(NS, 'defs');
+    host.appendChild(defs);
+    const mk = (tag, attrs, parent = defs) => {
+      const e = document.createElementNS(NS, tag);
+      for(const k in attrs) e.setAttribute(k, attrs[k]);
+      parent.appendChild(e); return e;
+    };
 
+    // Soft physical cast shadow for moving layers
+    const flt = mk('filter', {id:'cab-shadow', x:'-18%', y:'-18%', width:'136%', height:'136%'});
+    mk('feDropShadow', {dx:'0', dy:'3', stdDeviation:'2.8', 'flood-color':'#140d06', 'flood-opacity':'0.28'}, flt);
+
+    // Turned boxwood / satinwood sheen
+    const gWood = mk('linearGradient', {id:'cab-wood', x1:'0%', y1:'0%', x2:'100%', y2:'100%'});
+    mk('stop', {offset:'0%',   style:'stop-color:var(--wood-hi)'}, gWood);
+    mk('stop', {offset:'52%',  style:'stop-color:var(--wood)'}, gWood);
+    mk('stop', {offset:'100%', style:'stop-color:var(--wood-lo)'}, gWood);
+
+    // Burnished antique brass
+    const gBrass = mk('linearGradient', {id:'cab-brass', x1:'0%', y1:'0%', x2:'100%', y2:'100%'});
+    mk('stop', {offset:'0%',   style:'stop-color:var(--brass-hi)'}, gBrass);
+    mk('stop', {offset:'50%',  style:'stop-color:var(--brass)'}, gBrass);
+    mk('stop', {offset:'100%', style:'stop-color:var(--brass-lo)'}, gBrass);
+
+    // Engraved silvered-vellum / ivory face
+    const gIvory = mk('radialGradient', {id:'cab-ivory', cx:'42%', cy:'38%', r:'68%'});
+    mk('stop', {offset:'0%',   style:'stop-color:var(--ivory-hi)'}, gIvory);
+    mk('stop', {offset:'100%', style:'stop-color:var(--ivory-lo)'}, gIvory);
+
+    // Lacquered soroban wood bead
+    const gBead = mk('linearGradient', {id:'cab-bead', x1:'0%', y1:'0%', x2:'0%', y2:'100%'});
+    mk('stop', {offset:'0%',   style:'stop-color:var(--bead-hi)'}, gBead);
+    mk('stop', {offset:'55%',  style:'stop-color:var(--bead)'}, gBead);
+    mk('stop', {offset:'100%', style:'stop-color:var(--bead-lo)'}, gBead);
+
+    // Beveled glass cursor sheen
+    const gGlass = mk('linearGradient', {id:'cab-glass', x1:'0%', y1:'0%', x2:'100%', y2:'100%'});
+    mk('stop', {offset:'0%',   style:'stop-color:#ffffff;stop-opacity:0.34'}, gGlass);
+    mk('stop', {offset:'45%',  style:'stop-color:var(--glass);stop-opacity:0.14'}, gGlass);
+    mk('stop', {offset:'100%', style:'stop-color:#000000;stop-opacity:0.12'}, gGlass);
+
+    document.body.prepend(host);
+  }
+
+  function enhanceSVGs(cueText){
+    ensureSharedMaterialDefs();
+    document.querySelectorAll('.stage svg').forEach(svg => {
       svg.querySelectorAll('.cursor,.rete-g,.alidade,.rule-bar,.arm,.transom').forEach(el => {
         if(!el.closest('defs')) el.classList.add('cab-float');
       });
@@ -206,13 +255,13 @@
     }
   }
 
-  // ---- Tabbed learning card helper (keeps Worked Example & Challenge in one compact slot!) ----
+  // ---- Tabbed learning card helper ----
   let tabsCard = null, tabList = null, walkPane = null, chalPane = null, tabWalkBtn = null, tabChalBtn = null;
   function ensureTabsCard(side){
     if(tabsCard) return;
     tabsCard = document.createElement('div'); tabsCard.className = 'wb-tabs-card';
     tabList = document.createElement('div'); tabList.className = 'wb-tablist'; tabList.setAttribute('role', 'tablist');
-    tabList.hidden = true; // shown once both tabs exist
+    tabList.hidden = true;
 
     tabWalkBtn = document.createElement('button');
     tabWalkBtn.type = 'button'; tabWalkBtn.className = 'wb-tab'; tabWalkBtn.setAttribute('role', 'tab');
@@ -241,22 +290,21 @@
     side.appendChild(tabsCard);
   }
 
-  // ---- Workbench assembly (sticky graphic + compact tabbed learning card!) ----
+  // ---- Workbench assembly ----
   let wbInitDone = false;
   function initWorkbench(){
     if(wbInitDone) return;
     wbInitDone = true;
     const file = (location.pathname.split('/').pop() || 'index.html');
     const idx = CATALOG.findIndex(c => c.file === file);
-    enhanceHeader(idx < 0);
-    if(idx < 0) return;
+    enhanceHeader(idx);
+    if(idx < 0){ enhanceSVGs(null); return; }
 
     const entry = CATALOG[idx];
     const wrap = document.querySelector('.wrap');
     const stage = wrap && wrap.querySelector('.stage');
     if(!wrap || !stage) return;
 
-    // Compact heading block
     const h1 = wrap.querySelector('h1'), lede = wrap.querySelector('.lede');
     if(h1 && !h1.parentElement.classList.contains('inst-head')){
       const hd = document.createElement('div'); hd.className = 'inst-head';
@@ -278,12 +326,10 @@
     if(candidates.length) candidates[0].before(wb);
     else wrap.appendChild(wb);
 
-    // Sticky main column: instrument stage + readout
     main.appendChild(stage);
     const readout = wrap.querySelector(':scope > .readout');
     if(readout) main.appendChild(readout);
 
-    // Side column: controls card + tabbed Worked Example / Challenge card
     const ctrls = [...wrap.querySelectorAll(':scope > .controls, :scope > .hint')];
     if(ctrls.length){
       const card = document.createElement('div'); card.className = 'wb-ctrl-card';
@@ -295,25 +341,24 @@
     const walk = wrap.querySelector(':scope > #walk');
     if(walk) walkPane.appendChild(walk);
 
-    // Napier's bones diagonal breakdown sits below the workbench (not inside sticky main, so rods stay pinned!)
     const work = wrap.querySelector(':scope > #work');
     if(work) wb.after(work);
 
-    // Prev / Next cabinet navigation at bottom
-    const prev = CATALOG[(idx - 1 + CATALOG.length) % CATALOG.length];
-    const next = CATALOG[(idx + 1) % CATALOG.length];
+    const prevIdx = (idx - 1 + CATALOG.length) % CATALOG.length;
+    const nextIdx = (idx + 1) % CATALOG.length;
+    const prev = CATALOG[prevIdx], next = CATALOG[nextIdx];
     const nav = document.createElement('nav');
     nav.className = 'cab-nav'; nav.setAttribute('aria-label', 'Browse instruments');
     nav.innerHTML =
-      `<a href="${prev.file}"><small>← Previous · ${prev.fam}</small>${prev.name}</a>` +
-      `<a class="cab-mid" href="index.html">All 14 instruments</a>` +
-      `<a class="cab-next" href="${next.file}"><small>Next · ${next.fam} →</small>${next.name}</a>`;
+      `<a href="${prev.file}"><small>← Plate ${ROMAN[prevIdx]} · ${prev.fam}</small>${prev.name}</a>` +
+      `<a class="cab-mid" href="index.html">✦ Index of Plates ✦</a>` +
+      `<a class="cab-next" href="${next.file}"><small>Plate ${ROMAN[nextIdx]} · ${next.fam} →</small>${next.name}</a>`;
     wrap.appendChild(nav);
 
     enhanceSVGs(entry.cue);
   }
 
-  // ---- Worked-example stepper (with clickable step dots, keyboard arrows & stage pulse) ----
+  // ---- Worked-example stepper ----
   window.walkthrough = function({mount, title, scenario, steps}){
     initWorkbench();
     const host = document.querySelector(mount);
@@ -377,12 +422,12 @@
     if(!host){ host = document.createElement('div'); host.id = 'challenge'; chalPane.appendChild(host); }
     host.className = 'chal';
     host.innerHTML =
-      `<div class="chal-head"><h3>${title}</h3><span class="chal-num" style="font-size:.85rem;color:var(--ink-soft);font-style:italic">${tasks.length} ${tasks.length === 1 ? 'problem' : 'problems'}</span></div>
+      `<div class="chal-head"><h3>${title}</h3><span class="chal-num" style="font-size:.84rem;color:var(--brass);font-family:'IM Fell English SC',serif;letter-spacing:.04em">${tasks.length} ${tasks.length === 1 ? 'problem' : 'problems'}</span></div>
        <div class="chal-body" hidden>
          <p class="chal-prompt"></p>
          <div class="chal-status" aria-live="polite"></div>
        </div>
-       <p class="chal-intro" style="color:var(--ink-soft)">Set the instrument yourself to solve a real problem, then check your reading.</p>
+       <p class="chal-intro" style="color:var(--ink-soft);font-style:italic">Set the instrument yourself to solve a real problem, then check your reading.</p>
        <div class="chal-nav">
          <button type="button" class="c-start">Start challenge</button>
          <button type="button" class="c-check" hidden>Check my setting</button>
