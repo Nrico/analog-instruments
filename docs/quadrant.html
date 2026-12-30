@@ -36,7 +36,7 @@
 </div>
 <p class="hint" id="msg">In Sky mode, aim the sighting vanes along the red line at Polaris (36.4° over Taos) or a high star. The swinging plumb line crosses the exact altitude on the 90° limb.</p>
 
-<div class="stage"><svg id="qd" class="wide" viewBox="0 0 860 520" role="img" aria-label="Brass quadrant with swinging plumb bob and shadow square"></svg></div>
+<div class="stage"><svg id="qd" viewBox="0 0 860 520" role="img" aria-label="Brass quadrant with swinging plumb bob and shadow square"></svg></div>
 
 <div class="readout">
   <div><span>Altitude angle</span><b id="rAlt"></b></div>
@@ -230,7 +230,7 @@ svg.addEventListener('pointerdown',e=>{
 svg.addEventListener('pointermove',e=>{
   if(!drag) return;
   const nAlt=clamp(drag.alt0+(angOf(pt(e))-drag.start),0,85);
-  const da=nAlt-alt; alt=nAlt; kickPendulum(da); upd();
+  const da=nAlt-alt; alt=nAlt; kickPendulum(da); CabinetSound.tick(820); upd();
 });
 const end=()=>{drag=null};
 svg.addEventListener('pointerup',end); svg.addEventListener('pointercancel',end);
@@ -281,6 +281,16 @@ walkthrough({
     {text:'<p>Read the green <b>Umbra Recta</b> scale inside the quadrant where the red string crosses it: <b>8.0 out of 12</b>. By similar triangles, the height above your eye is 8/12 (two-thirds) of your distance.</p>', apply:()=>tweenTo(33.7,'survey',60)},
     {text:'<p>Multiply in your head: two-thirds of 60 feet is <b>40 feet</b>. Add 5 feet for your own eye height and the parapet stands <b>45 feet</b> above the ground.</p>', apply:()=>tweenTo(33.7,'survey',60)},
     {text:'<p>After nightfall, switch to <b>Sky sighting</b> and aim the same peepholes at <b>Polaris</b>. The plumb line crosses the outer degree limb at <b>36.4°</b>—meaning you are standing at <b>36.4° N</b>, right in Taos.</p>', apply:()=>tweenTo(36.4,'sky',60)}
+  ]
+});
+cabinetChallenge({
+  tasks:[
+    {prompt:'In <b>Sky sighting</b> mode, tilt the quadrant so the red sighting line hits <b>Vega (22°)</b>.', setup:()=>tweenTo(50,'sky',60), check:()=>{
+      return (mode==='sky'&&Math.abs(alt-22)<1.2)?{ok:true,msg:`Vega sighted at ${alt.toFixed(1)}° ✓`}:{ok:false,msg:`Currently aimed at ${alt.toFixed(1)}°. Lower the quadrant onto Vega (22°).`};
+    }},
+    {prompt:'Switch to <b>Surveyor’s shadow square</b> and sight the red dot on the tower parapet (Umbra Recta = 8 / 12).', setup:()=>tweenTo(10,'survey',60), check:()=>{
+      return (mode==='survey'&&Math.abs(alt-33.7)<1.3)?{ok:true,msg:`Parapet sighted at ${alt.toFixed(1)}° → Tower height ${$('rOut').textContent} ✓`}:{ok:false,msg:`Aimed at ${alt.toFixed(1)}° (need ~33.7° on the red parapet dot).`};
+    }}
   ]
 });
 </script>

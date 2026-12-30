@@ -124,8 +124,8 @@ function trace(){
     const k=i-1;
     trailEl.setAttribute('d',toD(pts.slice(0,i)));
     showLinkage(pts[k],Js[k]); setReadout(roll);
-    if(i<pts.length) anim=requestAnimationFrame(frame);
-    else {anim=null;$('msg').textContent='Done. Compare the planimeter reading with the true area. One grid square is 1 cm².'}
+    if(i<pts.length) { if(i%25===0) CabinetSound.tick(680); anim=requestAnimationFrame(frame); }
+    else {anim=null; CabinetSound.chime(); $('msg').textContent='Done. Compare the planimeter reading with the true area. One grid square is 1 cm².'}
   }
   frame();
 }

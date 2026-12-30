@@ -6,92 +6,419 @@
 <title>Analog instruments</title>
 <link rel="stylesheet" href="instruments.css">
 <style>
-.family{margin-top:2.6rem;display:grid;grid-template-columns:minmax(0,15rem) minmax(0,1fr);gap:1rem 2.5rem;border-top:1px solid var(--rule);padding-top:1.2rem}
-.family h2{font-family:'IM Fell English',Georgia,serif;font-weight:400;font-size:1.9rem;line-height:1.1;margin:0}
-.family h2 small{display:block;font-family:Spectral,Georgia,serif;font-size:.95rem;color:var(--ink-soft);margin-top:.4rem;font-style:italic}
-.family ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:1.1rem 2rem}
-.family li{line-height:1.45}
-.family li a,.family li strong{font-size:1.2rem;font-weight:500;color:var(--ink);text-decoration-color:var(--brass);text-underline-offset:3px}
-.family li a:hover{color:var(--brass)}
-.family li p{margin:.15rem 0 0;color:var(--ink-soft);font-size:.98rem}
-.family li.later strong{color:var(--ink-soft);font-weight:400}
-.family li.later p::after{content:" Coming in a later batch.";font-style:italic}
-@media (max-width:720px){.family{grid-template-columns:1fr}}
+.hero{margin:1.4rem 0 2rem}
+.hero h1{font-size:clamp(2.4rem,5.5vw,3.6rem)}
+.hero .lede{margin-top:.55rem;font-size:1.12rem;max-width:64ch}
+.jump{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:1.1rem}
+.jump a{font-size:.92rem;text-decoration:none;color:var(--ink);border:1px solid var(--rule);border-radius:999px;padding:.24rem .85rem;background:var(--paper-2)}
+.jump a:hover{border-color:var(--brass);color:var(--brass)}
+
+.shelf{margin-top:2.4rem;border-top:1px solid var(--rule);padding-top:1.3rem}
+.shelf-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:.4rem 1.5rem;margin-bottom:1.15rem}
+.shelf-head h2{font-family:'IM Fell English',Georgia,serif;font-weight:400;font-size:2rem;line-height:1.1;margin:0}
+.shelf-head p{margin:0;color:var(--ink-soft);font-style:italic;font-size:1.02rem}
+
+.cards{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(16.5rem,1fr));gap:1.1rem}
+.card{display:flex;flex-direction:column;background:var(--paper-2);border:1px solid var(--rule);border-radius:6px;text-decoration:none;color:inherit;overflow:hidden;transition:border-color .16s,transform .16s,box-shadow .16s}
+.card:hover{border-color:var(--brass);transform:translateY(-2px);box-shadow:0 8px 20px var(--shadow)}
+.card-art{background:var(--paper);border-bottom:1px solid var(--rule);padding:.55rem;display:flex;align-items:center;justify-content:center;aspect-ratio:16/10}
+.card-art svg{width:100%;height:100%;display:block}
+.card-body{padding:.85rem 1rem 1rem;display:flex;flex-direction:column;flex:1}
+.card h3{font-family:'IM Fell English',Georgia,serif;font-weight:400;font-size:1.38rem;line-height:1.15;margin:0 0 .3rem;color:var(--ink)}
+.card:hover h3{color:var(--brass)}
+.card p{margin:0;color:var(--ink-soft);font-size:.94rem;line-height:1.45}
+.card .ex{margin-top:auto;padding-top:.65rem;font-size:.83rem;font-style:italic;color:var(--verdigris)}
+
+.planned{margin-top:2.8rem;border-top:1px solid var(--rule);padding-top:1.2rem}
+.planned summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:.5rem;font-family:'IM Fell English',Georgia,serif;font-size:1.6rem;color:var(--ink)}
+.planned summary::-webkit-details-marker{display:none}
+.planned summary span{font-family:Spectral,Georgia,serif;font-size:.95rem;font-style:italic;color:var(--ink-soft)}
+.planned summary:hover{color:var(--brass)}
+.planned-grid{margin-top:1.2rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));gap:1.5rem 2rem}
+.planned h3{font-family:'IM Fell English',Georgia,serif;font-weight:400;font-size:1.35rem;margin:0 0 .45rem}
+.planned h3 small{display:block;font-family:Spectral,Georgia,serif;font-size:.88rem;color:var(--ink-soft);font-style:italic}
+.planned ul{list-style:none;margin:0;padding:0}
+.planned li{padding:.32rem 0;border-bottom:1px solid var(--rule);font-size:.94rem;line-height:1.4}
+.planned li:last-child{border-bottom:none}
+.planned li strong{font-weight:500;color:var(--ink)}
+.planned li span{color:var(--ink-soft)}
+
+.foot{margin-top:2.4rem;padding-top:1rem;border-top:1px solid var(--rule);display:flex;justify-content:space-between;flex-wrap:wrap;gap:.6rem;color:var(--ink-soft);font-size:.94rem}
 </style>
 </head>
 <body>
 <div class="wrap">
-<header class="top"><span>A working cabinet</span><span>14 working, 23 to come</span></header>
-<h1>Analog instruments</h1>
-<p class="lede">Working digital copies of the tools people used to calculate, navigate, build and see. Each one keeps the mechanism in view: you move the parts, and the answer appears where it would on the real thing.</p>
+<header class="top"><span>A working cabinet</span><span>14 working · 23 planned</span></header>
 
-<section class="family">
-  <h2>Calculating<small>Arithmetic made physical</small></h2>
-  <ul>
-    <li><a href="abacus.html">Abacus</a><p>A soroban with thirteen rods. Move beads to the beam to count.</p></li>
-    <li><a href="slide-rule.html">Slide rule</a><p>Multiply by adding lengths on logarithmic scales, with squares, cubes and reciprocals.</p></li>
-    <li><a href="napiers-bones.html">Napier’s bones</a><p>Numbered rods that turn long multiplication into adding along diagonals.</p></li>
-    <li><a href="nomogram.html">Nomogram</a><p>Lay a straightedge across two scales and read the answer where it crosses the third.</p></li>
-    <li><a href="sector.html">Galileo’s sector</a><p>A hinged proportional compass for scaling lengths and areas by similar triangles.</p></li>
-    <li><a href="e6b.html">E6B flight computer</a><p>The circular slide rule pilots use for speed, time and distance.</p></li>
-    <li><a href="planimeter.html">Planimeter</a><p>Trace any outline, and a rolling wheel measures the area inside it.</p></li>
-  </ul>
+<section class="hero">
+  <h1>Analog instruments</h1>
+  <p class="lede">Working copies of the brass, wood and paper tools people used to calculate and navigate before electronics. Move the parts yourself—or step through a worked example right beside each instrument—and the answer appears where it would on the real thing.</p>
+  <nav class="jump" aria-label="Jump to section">
+    <a href="#calculating">Calculating · 7</a>
+    <a href="#sky">Sky and navigation · 7</a>
+    <a href="#planned">In the workshop · 23</a>
+  </nav>
 </section>
 
-<section class="family">
-  <h2>Sky and navigation<small>Angles to the sun and stars</small></h2>
-  <ul>
-    <li><a href="astrolabe.html">Astrolabe</a><p>A model of the sky over Taos you can turn to any date and hour.</p></li>
-    <li><a href="sextant.html">Sextant</a><p>Measure the angle between the horizon and a star, using double reflection or your phone’s tilt sensor.</p></li>
-    <li><a href="quadrant.html">Quadrant</a><p>A quarter circle with a swinging plumb line and shadow square for altitude and heights.</p></li>
-    <li><a href="cross-staff.html">Cross-staff</a><p>A sliding crosspiece on a cotangent scale for sighting angles at sea.</p></li>
-    <li><a href="nocturnal.html">Nocturnal</a><p>Tell the time at night from the turning of the Big Dipper around Polaris.</p></li>
-    <li><a href="sundial.html">Sundial</a><p>A horizontal dial laid out for your latitude, with the shadow moving through the day and seasons.</p></li>
-    <li><a href="armillary-sphere.html">Armillary sphere</a><p>Nested 3D brass rings for the equator, ecliptic and horizon around the Earth.</p></li>
-  </ul>
+<section class="shelf" id="calculating">
+  <div class="shelf-head">
+    <h2>Calculating</h2>
+    <p>Arithmetic made physical</p>
+  </div>
+  <div class="cards">
+    <a class="card" href="abacus.html">
+      <div class="card-art">
+        <svg viewBox="0 0 180 112" aria-hidden="true">
+          <rect x="14" y="14" width="152" height="84" rx="4" fill="none" stroke="var(--ink)" stroke-width="4"/>
+          <line x1="16" y1="40" x2="164" y2="40" stroke="var(--ink)" stroke-width="4"/>
+          <g stroke="var(--ink-soft)" stroke-width="1.5">
+            <line x1="36" y1="16" x2="36" y2="96"/><line x1="62" y1="16" x2="62" y2="96"/><line x1="88" y1="16" x2="88" y2="96"/>
+            <line x1="114" y1="16" x2="114" y2="96"/><line x1="140" y1="16" x2="140" y2="96"/>
+          </g>
+          <g fill="var(--bead)" stroke="var(--bead-hi)" stroke-width="1">
+            <ellipse cx="36" cy="24" rx="9" ry="5"/><ellipse cx="62" cy="33" rx="9" ry="5"/><ellipse cx="88" cy="24" rx="9" ry="5"/><ellipse cx="114" cy="33" rx="9" ry="5"/><ellipse cx="140" cy="24" rx="9" ry="5"/>
+            <ellipse cx="36" cy="49" rx="9" ry="5"/><ellipse cx="36" cy="60" rx="9" ry="5"/><ellipse cx="36" cy="87" rx="9" ry="5"/>
+            <ellipse cx="62" cy="76" rx="9" ry="5"/><ellipse cx="62" cy="87" rx="9" ry="5"/>
+            <ellipse cx="88" cy="49" rx="9" ry="5"/><ellipse cx="88" cy="76" rx="9" ry="5"/><ellipse cx="88" cy="87" rx="9" ry="5"/>
+            <ellipse cx="114" cy="49" rx="9" ry="5"/><ellipse cx="114" cy="60" rx="9" ry="5"/><ellipse cx="114" cy="87" rx="9" ry="5"/>
+            <ellipse cx="140" cy="49" rx="9" ry="5"/><ellipse cx="140" cy="60" rx="9" ry="5"/><ellipse cx="140" cy="71" rx="9" ry="5"/>
+          </g>
+        </svg>
+      </div>
+      <div class="card-body">
+        <h3>Abacus</h3>
+        <p>A Japanese soroban with thirteen rods. Move beads to the beam to count.</p>
+        <span class="ex">Example: Totaling a grocery receipt</span>
+      </div>
+    </a>
+
+    <a class="card" href="slide-rule.html">
+      <div class="card-art">
+        <svg viewBox="0 0 180 112" aria-hidden="true">
+          <rect x="10" y="22" width="160" height="22" rx="2" class="wood"/>
+          <rect x="26" y="45" width="144" height="22" rx="1" class="wood"/>
+          <rect x="10" y="68" width="160" height="22" rx="2" class="wood"/>
+          <path d="M22 44V35M46 44V35M66 44V37M82 44V35M108 44V35M142 44V35M38 67V58M62 67V58M88 67V58M120 67V58M22 68V77M46 68V77M82 68V77M108 68V77M142 68V77" stroke="var(--ink)" stroke-width="1.2"/>
+          <rect x="92" y="16" width="22" height="80" rx="3" class="glass"/>
+          <line x1="103" y1="16" x2="103" y2="96" class="hair"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <h3>Slide rule</h3>
+        <p>Multiply by adding lengths on logarithmic scales, with squares, cubes and reciprocals.</p>
+        <span class="ex">Example: A road trip at 58 mph</span>
+      </div>
+    </a>
+
+    <a class="card" href="napiers-bones.html">
+      <div class="card-art">
+        <svg viewBox="0 0 180 112" aria-hidden="true">
+          <g class="wood">
+            <rect x="26" y="12" width="24" height="88" rx="2"/><rect x="56" y="12" width="24" height="88" rx="2"/>
+            <rect x="86" y="12" width="24" height="88" rx="2"/><rect x="116" y="12" width="24" height="88" rx="2"/>
+          </g>
+          <rect x="22" y="54" width="124" height="22" fill="var(--brass-tint)" stroke="var(--brass)" stroke-width="1.5"/>
+          <g stroke="var(--ink-soft)" stroke-width="1">
+            <line x1="56" y1="34" x2="80" y2="34"/><line x1="56" y1="54" x2="80" y2="54"/><line x1="56" y1="76" x2="80" y2="76"/>
+            <line x1="80" y1="34" x2="56" y2="54"/><line x1="80" y1="54" x2="56" y2="76"/><line x1="80" y1="76" x2="56" y2="98"/>
+            <line x1="110" y1="34" x2="86" y2="54"/><line x1="110" y1="54" x2="86" y2="76"/><line x1="110" y1="76" x2="86" y2="98"/>
+            <line x1="140" y1="34" x2="116" y2="54"/><line x1="140" y1="54" x2="116" y2="76"/><line x1="140" y1="76" x2="116" y2="98"/>
+          </g>
+        </svg>
+      </div>
+      <div class="card-body">
+        <h3>Napier’s bones</h3>
+        <p>Numbered rods that turn long multiplication into adding along diagonals.</p>
+        <span class="ex">Example: Paying at the pump</span>
+      </div>
+    </a>
+
+    <a class="card" href="nomogram.html">
+      <div class="card-art">
+        <svg viewBox="0 0 180 112" aria-hidden="true">
+          <g stroke="var(--ink)" stroke-width="1.5">
+            <line x1="36" y1="16" x2="36" y2="96"/><line x1="90" y1="16" x2="90" y2="96"/><line x1="144" y1="16" x2="144" y2="96"/>
+          </g>
+          <path d="M30 24H36M30 42H36M30 64H36M30 88H36M86 30H94M86 52H94M86 76H94M144 24H150M144 48H150M144 72H150M144 90H150" stroke="var(--ink-soft)" stroke-width="1.1"/>
+          <line x1="22" y1="74" x2="158" y2="34" stroke="var(--brass-tint)" stroke-width="10" stroke-linecap="round"/>
+          <line x1="22" y1="74" x2="158" y2="34" class="hair"/>
+          <circle cx="36" cy="70" r="4.5" fill="var(--paper)" stroke="var(--red)" stroke-width="2"/>
+          <circle cx="144" cy="38" r="4.5" fill="var(--paper)" stroke="var(--red)" stroke-width="2"/>
+          <circle cx="90" cy="54" r="3" fill="var(--red)"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <h3>Nomogram</h3>
+        <p>Lay a straightedge across two scales and read the answer where it crosses the third.</p>
+        <span class="ex">Example: Distance driven &amp; parallel flow</span>
+      </div>
+    </a>
+
+    <a class="card" href="sector.html">
+      <div class="card-art">
+        <svg viewBox="0 0 180 112" aria-hidden="true">
+          <path d="M90 96 L42 18 L54 14 L96 92 Z" class="wood"/>
+          <path d="M90 96 L138 18 L126 14 L84 92 Z" class="wood"/>
+          <line x1="56" y1="36" x2="124" y2="36" stroke="var(--red)" stroke-width="2"/>
+          <line x1="68" y1="58" x2="112" y2="58" stroke="var(--verdigris)" stroke-width="2" stroke-dasharray="4 3"/>
+          <circle cx="90" cy="94" r="6" fill="var(--brass)" stroke="var(--ink)" stroke-width="1.5"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <h3>Galileo’s sector</h3>
+        <p>A hinged proportional compass for scaling lengths and areas by similar triangles.</p>
+        <span class="ex">Example: Marking a stop on a map</span>
+      </div>
+    </a>
+
+    <a class="card" href="e6b.html">
+      <div class="card-art">
+        <svg viewBox="0 0 180 112" aria-hidden="true">
+          <circle cx="90" cy="56" r="44" fill="var(--paper-2)" stroke="var(--ink)" stroke-width="1.6"/>
+          <circle cx="90" cy="56" r="32" class="wood"/>
+          <circle cx="90" cy="56" r="4.5" fill="var(--brass)" stroke="var(--ink)"/>
+          <polygon points="108,30 102,38 112,40" fill="var(--red)"/>
+          <line x1="90" y1="56" x2="125" y2="28" class="hair"/>
+          <circle cx="122" cy="30" r="3.5" fill="var(--paper)" stroke="var(--red)" stroke-width="1.6"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <h3>E6B flight computer</h3>
+        <p>The circular slide rule pilots use for speed, time, distance and fuel burn.</p>
+        <span class="ex">Example: Taos to Albuquerque at 58 mph</span>
+      </div>
+    </a>
+
+    <a class="card" href="planimeter.html">
+      <div class="card-art">
+        <svg viewBox="0 0 180 112" aria-hidden="true">
+          <ellipse cx="116" cy="54" rx="34" ry="26" fill="var(--brass-tint)" stroke="var(--ink)" stroke-width="1.4"/>
+          <line x1="36" y1="88" x2="72" y2="34" stroke="var(--brass)" stroke-width="4" stroke-linecap="round"/>
+          <line x1="72" y1="34" x2="140" y2="42" stroke="var(--brass)" stroke-width="4" stroke-linecap="round"/>
+          <line x1="94" y1="30" x2="92" y2="44" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="36" cy="88" r="5" fill="var(--ink)"/>
+          <circle cx="72" cy="34" r="3.5" fill="var(--paper)" stroke="var(--brass)" stroke-width="2"/>
+          <circle cx="140" cy="42" r="4.5" fill="none" stroke="var(--red)" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <h3>Planimeter</h3>
+        <p>Trace any closed outline, and a rolling wheel integrates the area inside it.</p>
+        <span class="ex">Example: Grass seed for a backyard</span>
+      </div>
+    </a>
+  </div>
 </section>
 
-<section class="family">
-  <h2>Making and building<small>The carpenter’s geometry</small></h2>
-  <ul>
-    <li class="later"><strong>Carpenter’s square</strong><p>Framing square with live rafter tables for any roof pitch.</p></li>
-    <li class="later"><strong>Bevel gauge</strong><p>Capture an angle and transfer it.</p></li>
-    <li class="later"><strong>Plumb bob</strong><p>True vertical from the phone’s motion sensor.</p></li>
-    <li class="later"><strong>Spirit level</strong><p>A bubble vial for level and plumb.</p></li>
-    <li class="later"><strong>Chalk line</strong><p>Snap a straight line between two points.</p></li>
-    <li class="later"><strong>Story stick</strong><p>Measure by transferring marks instead of numbers.</p></li>
-    <li class="later"><strong>Trammel</strong><p>The sliding ellipse compass, drawing a perfect ellipse.</p></li>
-    <li class="later"><strong>Pantograph</strong><p>A linkage that copies a drawing at a new scale.</p></li>
-  </ul>
+<section class="shelf" id="sky">
+  <div class="shelf-head">
+    <h2>Sky and navigation</h2>
+    <p>Angles to the sun and stars</p>
+  </div>
+  <div class="cards">
+    <a class="card" href="astrolabe.html">
+      <div class="card-art">
+        <svg viewBox="0 0 180 112" aria-hidden="true">
+          <circle cx="90" cy="14" r="5" fill="none" stroke="var(--brass)" stroke-width="2"/>
+          <circle cx="90" cy="60" r="41" class="wood"/>
+          <circle cx="90" cy="60" r="33" fill="var(--paper)" stroke="var(--brass)" stroke-width="1.2"/>
+          <circle cx="90" cy="44" r="24" fill="none" stroke="var(--verdigris)" stroke-width="1.2" opacity=".7"/>
+          <circle cx="90" cy="46" r="14" fill="none" stroke="var(--verdigris)" stroke-width="1" opacity=".6"/>
+          <circle cx="84" cy="52" r="21" fill="none" stroke="var(--brass)" stroke-width="3" opacity=".55"/>
+          <line x1="60" y1="86" x2="120" y2="34" class="hair"/>
+          <circle cx="101" cy="38" r="3" fill="var(--red)"/>
+          <circle cx="90" cy="60" r="3.5" fill="var(--brass)" stroke="var(--ink)"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <h3>Astrolabe</h3>
+        <p>A stereographic model of the sky over Taos you can turn to any date and hour.</p>
+        <span class="ex">Example: Summer solstice over Taos</span>
+      </div>
+    </a>
+
+    <a class="card" href="sextant.html">
+      <div class="card-art">
+        <svg viewBox="0 0 180 112" aria-hidden="true">
+          <path d="M90 18 L52 84 A76 76 0 0 0 128 84 Z" fill="none" stroke="var(--brass)" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M50 84 A76 76 0 0 0 130 84" fill="none" stroke="var(--ink)" stroke-width="6"/>
+          <path d="M50 84 A76 76 0 0 0 130 84" fill="none" stroke="var(--paper)" stroke-width="3.5"/>
+          <line x1="22" y1="54" x2="112" y2="54" stroke="var(--verdigris)" stroke-width="1.5" stroke-dasharray="3 3"/>
+          <line x1="58" y1="10" x2="90" y2="18" stroke="var(--red)" stroke-width="1.5" stroke-dasharray="3 2"/>
+          <line x1="90" y1="18" x2="72" y2="54" stroke="var(--red)" stroke-width="1.5" stroke-dasharray="3 2"/>
+          <line x1="90" y1="18" x2="104" y2="95" stroke="var(--brass)" stroke-width="5" stroke-linecap="round"/>
+          <line x1="90" y1="18" x2="104" y2="95" class="hair"/>
+          <circle cx="90" cy="18" r="4" fill="var(--brass)" stroke="var(--ink)"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <h3>Sextant</h3>
+        <p>Double-reflection mirrors bring the Sun or Polaris down to kiss the sea horizon.</p>
+        <span class="ex">Example: Latitude at sea at noon</span>
+      </div>
+    </a>
+
+    <a class="card" href="quadrant.html">
+      <div class="card-art">
+        <svg viewBox="0 0 180 112" aria-hidden="true">
+          <g transform="rotate(-32 94 34)">
+            <path d="M94 34 L34 34 A60 60 0 0 0 94 94 Z" class="wood"/>
+            <rect x="60" y="34" width="34" height="34" fill="none" stroke="var(--verdigris)" stroke-width="1.2"/>
+          </g>
+          <line x1="94" y1="34" x2="152" y2="8" stroke="var(--red)" stroke-width="1.4" stroke-dasharray="4 3"/>
+          <circle cx="144" cy="12" r="3" fill="var(--brass)"/>
+          <line x1="94" y1="34" x2="94" y2="98" class="hair"/>
+          <polygon points="94,92 99,100 94,106 89,100" fill="var(--brass)" stroke="var(--ink)" stroke-width="1"/>
+          <circle cx="94" cy="34" r="3.5" fill="var(--brass)" stroke="var(--ink)"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <h3>Quadrant</h3>
+        <p>A quarter circle with a swinging plumb line and shadow square for altitude and heights.</p>
+        <span class="ex">Example: Measuring a tower without climbing it</span>
+      </div>
+    </a>
+
+    <a class="card" href="cross-staff.html">
+      <div class="card-art">
+        <svg viewBox="0 0 180 112" aria-hidden="true">
+          <polygon points="24,84 162,84 148,18" fill="var(--brass-tint)"/>
+          <line x1="24" y1="84" x2="162" y2="84" stroke="var(--verdigris)" stroke-width="1.6" stroke-dasharray="4 3"/>
+          <line x1="24" y1="84" x2="148" y2="18" stroke="var(--red)" stroke-width="1.6" stroke-dasharray="4 3"/>
+          <g transform="rotate(-14 24 84)">
+            <rect x="24" y="80" width="110" height="8" rx="1.5" class="wood"/>
+            <rect x="78" y="54" width="7" height="58" rx="1.5" class="wood" stroke="var(--brass)"/>
+            <rect x="76" y="78" width="11" height="12" rx="1" fill="var(--brass)"/>
+          </g>
+          <circle cx="24" cy="84" r="5" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.6"/>
+          <circle cx="144" cy="20" r="3.5" fill="var(--brass)"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <h3>Cross-staff</h3>
+        <p>A sliding crosspiece on a cotangent scale for sighting angles at sea.</p>
+        <span class="ex">Example: Sighting Polaris off the Azores</span>
+      </div>
+    </a>
+
+    <a class="card" href="nocturnal.html">
+      <div class="card-art">
+        <svg viewBox="0 0 180 112" aria-hidden="true">
+          <circle cx="90" cy="54" r="46" fill="var(--ink)" opacity=".88"/>
+          <rect x="83" y="84" width="14" height="24" rx="3" class="wood"/>
+          <circle cx="90" cy="54" r="32" class="wood"/>
+          <circle cx="90" cy="54" r="23" fill="var(--paper)" stroke="var(--brass)" stroke-width="1.4"/>
+          <polygon points="73,33 78,40 70,41" fill="var(--red)"/>
+          <line x1="90" y1="54" x2="108" y2="12" stroke="var(--brass)" stroke-width="4" stroke-linecap="round"/>
+          <line x1="90" y1="54" x2="108" y2="12" class="hair"/>
+          <circle cx="107" cy="14" r="2.6" fill="#F4C86A"/>
+          <circle cx="99" cy="17" r="2.2" fill="#F4C86A"/>
+          <circle cx="90" cy="54" r="6" fill="var(--ink)" stroke="var(--brass)" stroke-width="2"/>
+          <circle cx="90" cy="54" r="1.8" fill="#FFF7D6"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <h3>Nocturnal</h3>
+        <p>Tell the time at night from the turning of the Big Dipper around Polaris.</p>
+        <span class="ex">Example: Telling time on an October night</span>
+      </div>
+    </a>
+
+    <a class="card" href="sundial.html">
+      <div class="card-art">
+        <svg viewBox="0 0 180 112" aria-hidden="true">
+          <circle cx="90" cy="56" r="44" class="wood"/>
+          <circle cx="90" cy="56" r="35" fill="var(--paper)" stroke="var(--brass)" stroke-width="1.2"/>
+          <g stroke="var(--ink-soft)" stroke-width=".9">
+            <line x1="90" y1="74" x2="90" y2="21"/><line x1="90" y1="74" x2="72" y2="26"/>
+            <line x1="90" y1="74" x2="108" y2="26"/><line x1="90" y1="74" x2="58" y2="42"/>
+            <line x1="90" y1="74" x2="122" y2="42"/><line x1="90" y1="74" x2="55" y2="74"/><line x1="90" y1="74" x2="125" y2="74"/>
+          </g>
+          <line x1="56" y1="48" x2="124" y2="48" stroke="var(--verdigris)" stroke-width="1"/>
+          <polygon points="90,74 90,50 74,28" fill="var(--ink)" opacity=".26"/>
+          <line x1="90" y1="74" x2="74" y2="28" class="hair"/>
+          <rect x="88.5" y="50" width="3" height="24" fill="var(--brass)" stroke="var(--ink)" stroke-width=".8"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <h3>Sundial</h3>
+        <p>A horizontal dial laid out for your latitude, with Equation of Time and gnomon profile.</p>
+        <span class="ex">Example: A horizontal dial for Taos (36.4°N)</span>
+      </div>
+    </a>
+
+    <a class="card" href="armillary-sphere.html">
+      <div class="card-art">
+        <svg viewBox="0 0 180 112" aria-hidden="true">
+          <ellipse cx="90" cy="102" rx="22" ry="4" class="wood"/>
+          <line x1="90" y1="90" x2="90" y2="100" stroke="var(--brass)" stroke-width="4"/>
+          <circle cx="90" cy="52" r="38" fill="none" stroke="var(--brass)" stroke-width="2.5"/>
+          <ellipse cx="90" cy="52" rx="44" ry="12" fill="none" stroke="var(--verdigris)" stroke-width="2.6"/>
+          <ellipse cx="90" cy="52" rx="38" ry="15" transform="rotate(-24 90 52)" fill="none" stroke="var(--brass)" stroke-width="1.6"/>
+          <ellipse cx="90" cy="52" rx="37" ry="15" transform="rotate(20 90 52)" fill="none" stroke="var(--red)" stroke-width="2.2"/>
+          <line x1="68" y1="86" x2="112" y2="18" stroke="var(--ink)" stroke-width="1.1" opacity=".65"/>
+          <circle cx="90" cy="52" r="9" class="wood"/>
+          <circle cx="116" cy="40" r="3.8" fill="var(--red)"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <h3>Armillary sphere</h3>
+        <p>Orbitable 3D brass rings for the equator, tilted ecliptic, tropics and local horizon.</p>
+        <span class="ex">Example: Why summer days are long</span>
+      </div>
+    </a>
+  </div>
 </section>
 
-<section class="family">
-  <h2>Seeing<small>Tools from the painter’s studio</small></h2>
-  <ul>
-    <li class="later"><strong>Proportional dividers</strong><p>Transfer a measurement enlarged or reduced by a set ratio.</p></li>
-    <li class="later"><strong>Golden mean calipers</strong><p>Three points that always hold the golden ratio.</p></li>
-    <li class="later"><strong>Dürer grid</strong><p>A gridded frame over a photo or live camera view.</p></li>
-    <li class="later"><strong>Camera obscura</strong><p>The dark-room image, inverted and soft.</p></li>
-    <li class="later"><strong>Claude glass</strong><p>The dark convex mirror that simplifies values and unifies color.</p></li>
-    <li class="later"><strong>Value scale</strong><p>Gray steps to judge lights and darks against.</p></li>
-    <li class="later"><strong>Color wheel</strong><p>Hues, complements and mixtures arranged in a circle.</p></li>
-    <li class="later"><strong>Sight-size viewfinder</strong><p>Compare subject and canvas at the same apparent size.</p></li>
-  </ul>
-</section>
+<details class="planned" id="planned">
+  <summary>In the workshop <span>23 instruments planned for later batches — click to view</span></summary>
+  <div class="planned-grid">
+    <div>
+      <h3>Making and building <small>The carpenter’s geometry</small></h3>
+      <ul>
+        <li><strong>Carpenter’s square</strong> — <span>Framing square with live rafter tables for any roof pitch.</span></li>
+        <li><strong>Bevel gauge</strong> — <span>Capture an angle and transfer it.</span></li>
+        <li><strong>Plumb bob</strong> — <span>True vertical from the phone’s motion sensor.</span></li>
+        <li><strong>Spirit level</strong> — <span>A bubble vial for level and plumb.</span></li>
+        <li><strong>Chalk line</strong> — <span>Snap a straight line between two points.</span></li>
+        <li><strong>Story stick</strong> — <span>Measure by transferring marks instead of numbers.</span></li>
+        <li><strong>Trammel</strong> — <span>The sliding ellipse compass, drawing a perfect ellipse.</span></li>
+        <li><strong>Pantograph</strong> — <span>A linkage that copies a drawing at a new scale.</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Seeing <small>Tools from the painter’s studio</small></h3>
+      <ul>
+        <li><strong>Proportional dividers</strong> — <span>Transfer a measurement enlarged or reduced by a set ratio.</span></li>
+        <li><strong>Golden mean calipers</strong> — <span>Three points that always hold the golden ratio.</span></li>
+        <li><strong>Dürer grid</strong> — <span>A gridded frame over a photo or live camera view.</span></li>
+        <li><strong>Camera obscura</strong> — <span>The dark-room image, inverted and soft.</span></li>
+        <li><strong>Claude glass</strong> — <span>The dark convex mirror that simplifies values and unifies color.</span></li>
+        <li><strong>Value scale</strong> — <span>Gray steps to judge lights and darks against.</span></li>
+        <li><strong>Color wheel</strong> — <span>Hues, complements and mixtures arranged in a circle.</span></li>
+        <li><strong>Sight-size viewfinder</strong> — <span>Compare subject and canvas at the same apparent size.</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Mechanical models <small>Ideas you can watch work</small></h3>
+      <ul>
+        <li><strong>Orrery</strong> — <span>A clockwork solar system.</span></li>
+        <li><strong>Tide-predicting machine</strong> — <span>Kelvin’s pulleys adding sine waves into tomorrow’s tide.</span></li>
+        <li><strong>Harmonograph</strong> — <span>Pendulums that draw decaying figures.</span></li>
+        <li><strong>Spirograph</strong> — <span>Gears rolling inside gears.</span></li>
+        <li><strong>Hourglass</strong> — <span>Sand measuring a span of time.</span></li>
+        <li><strong>Water clock</strong> — <span>A clepsydra filling at a steady rate.</span></li>
+        <li><strong>Storm glass</strong> — <span>Crystals said to forecast the weather.</span></li>
+      </ul>
+    </div>
+  </div>
+</details>
 
-<section class="family">
-  <h2>Mechanical models<small>Ideas you can watch work</small></h2>
-  <ul>
-    <li class="later"><strong>Orrery</strong><p>A clockwork solar system.</p></li>
-    <li class="later"><strong>Tide-predicting machine</strong><p>Kelvin’s pulleys adding sine waves into tomorrow’s tide.</p></li>
-    <li class="later"><strong>Harmonograph</strong><p>Pendulums that draw decaying figures.</p></li>
-    <li class="later"><strong>Spirograph</strong><p>Gears rolling inside gears.</p></li>
-    <li class="later"><strong>Hourglass</strong><p>Sand measuring a span of time.</p></li>
-    <li class="later"><strong>Water clock</strong><p>A clepsydra filling at a steady rate.</p></li>
-    <li class="later"><strong>Storm glass</strong><p>Crystals said to forecast the weather.</p></li>
-  </ul>
-</section>
-<p style="margin-top:2.6rem"><a href="https://github.com/Nrico/analog-instruments">Source on GitHub</a></p>
+<footer class="foot">
+  <span>Plain HTML, CSS and JavaScript — no build step, nothing leaves your browser.</span>
+  <a href="https://github.com/Nrico/analog-instruments">Source on GitHub</a>
+</footer>
 </div>
+<script src="walkthrough.js"></script>
 </body>
 </html>

@@ -113,22 +113,27 @@ svg.addEventListener('pointerdown',e=>{
 svg.addEventListener('pointermove',e=>{
   if(!drag)return; const p=pt(e);
   if(drag.m==='hair') hair=ang(p); else rot=drag.rot0+(ang(p)-drag.start);
+  CabinetSound.tick(drag.m==='hair'?1080:780);
   upd();
 });
 const end=()=>{drag=null}; svg.addEventListener('pointerup',end); svg.addEventListener('pointercancel',end);
 
+const ANG=v=>mod(Math.log10(v)*360,360);
+const angDiff=(a,b)=>((a-b+540)%360)-180;
+let cancelTw=null;
+const setE=(r,h)=>{
+  if(cancelTw) cancelTw();
+  const r0=rot, h0=hair, dr=angDiff(mod(r,360),mod(r0,360)), dh=angDiff(mod(h,360),mod(h0,360));
+  cancelTw=cabinetTween({duration:650,onUpdate:e=>{rot=r0+dr*e;hair=h0+dh*e;upd()}});
+};
 $('solve').onclick=()=>{
   const s=+$('spd').value, d=+$('dst').value;
   if(!(s>0&&d>0)){$('msg').textContent='Enter a speed and a distance greater than zero.';return}
-  rot=mod(Math.log10(s)*360,360)-theta(60);
-  hair=mod(Math.log10(d)*360,360);
+  setE(mod(Math.log10(s)*360,360)-theta(60), mod(Math.log10(d)*360,360));
   const mins=d/s*60;
   $('msg').textContent=`The 60 index sits under ${sig(s)} on the outer scale. The hairline is over ${sig(d)}, and the inner scale reads the time: ${sig(mins)} minutes (${Math.floor(mins/60)} h ${sig(mins%60)} min). You place the decimal point, as on any slide rule.`;
-  upd();
 };
 upd();
-const ANG=v=>mod(Math.log10(v)*360,360);
-const setE=(r,h)=>{rot=r;hair=h;upd()};
 walkthrough({
   mount:'#walk',
   title:'Taos to Albuquerque at 58 mph',
@@ -139,6 +144,14 @@ walkthrough({
     {text:'<p>Read the inner scale under the hairline: about <b>14</b>. At nearly a mile a minute, 135 miles takes a bit over 2 hours, so 14 means <b>140 minutes, or 2 hours 20 minutes</b>.</p>', apply:()=>setE(ANG(58)-theta(60),ANG(135))},
     {text:'<p>Now fuel. Turn the disc so the inner 10 sits under <b>32</b> on the outer scale, meaning 32 miles for every 1 gallon. The 10 stands for 1 here.</p>', apply:()=>setE(ANG(32),ANG(135))},
     {text:'<p>The hairline is still on 135 miles. The inner scale reads about <b>42</b>, printed just past 40. Since 135 ÷ 32 is a bit over 4, that 42 stands for 4.2: the trip takes about <b>4.2 gallons</b>. One setting of the disc answers every distance at that fuel economy.</p>', apply:()=>setE(ANG(32),ANG(135))}
+  ]
+});
+cabinetChallenge({
+  tasks:[
+    {prompt:'Cruising at <b>90 knots</b>: put the red <b>60 index</b> under 90 on the outer ring, then move the hairline to <b>45</b> miles (should read 30 min).', setup:()=>setE(0,ANG(20)), check:()=>{
+      const s=valueAt(theta(60)+rot), o=valueAt(hair);
+      return (Math.abs(s-90)<2.5 && Math.abs(o-45)<1.5)?{ok:true,msg:`Speed ${sig(s)} kt, distance ${sig(o)} → ${sig(valueAt(hair-rot))} min ✓`}:{ok:false,msg:`60 index is under ${sig(s)} (aim for 90) and hairline is on ${sig(o)} (aim for 45).`};
+    }}
   ]
 });
 </script>

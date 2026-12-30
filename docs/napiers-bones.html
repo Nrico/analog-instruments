@@ -75,7 +75,7 @@ function build(){
     const y=G+HH+(r-1)*RH;
     const hit=el('rect',{x:G,y,width:CW,height:RH,class:'hit',tabindex:0,role:'button','aria-label':`Read row ${r}`});
     el('text',{x:G+CW/2,y:y+RH/2+8,class:'big','text-anchor':'middle'}).textContent=r;
-    const go=()=>{sel=r;build();svg.querySelectorAll('.hit')[r-1].focus()};
+    const go=()=>{sel=r;CabinetSound.tick(840);build();svg.querySelectorAll('.hit')[r-1].focus()};
     hit.addEventListener('click',go);
     hit.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}});
   }
@@ -142,6 +142,12 @@ walkthrough({
     {text:'<p>Add along the diagonal strips from the right. The ones strip holds just 6. The next strip is 8 + 3 = 11: write 1 and carry 1. The next is 2 + 2 + the 1 you carried = 5. The last strip is 1. Read it off: row 4 gives <b>1,516</b>.</p>', apply:()=>setNB('379','',4)},
     {text:'<p>Now the tens digit, 1. Row 1 is simply 379. Because this 1 stands for ten, shift the row one place to the left, making it <b>3,790</b>.</p>', apply:()=>setNB('379','',1)},
     {text:'<p>Add the two rows: 1,516 + 3,790 = 5,306 cents. You pay <b>$53.06</b>. The rods supplied every times-table entry, so all you did was add.</p>', apply:()=>setNB('379','14',1)}
+  ]
+});
+cabinetChallenge({
+  tasks:[
+    {prompt:'Lay out <b>386</b> on the rods and click row <b>7</b> on the index rod to read 386 × 7.', setup:()=>setNB('4627','',1), check:()=>(numStr==='386'&&sel===7)?{ok:true,msg:'386 × 7 = 2,702 ✓'}:{ok:false,msg:`Currently ${numStr} on row ${sel}. Set rods to 386 and click row 7.`}},
+    {prompt:'Compute <b>645 × 28</b> by entering both numbers and inspecting row <b>8</b>.', setup:()=>setNB('386','',7), check:()=>(numStr==='645'&&mp.value.trim()==='28'&&sel===8)?{ok:true,msg:'645 × 28 = 18,060 ✓'}:{ok:false,msg:`Set rods to 645, multiplier to 28, and select row 8.`}}
   ]
 });
 </script>

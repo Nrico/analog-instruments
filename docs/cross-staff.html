@@ -44,7 +44,7 @@
 </div>
 <p class="hint" id="msg">Notice how the degree marks crowd together near your eye and stretch far apart down the staff. That is the cotangent curve: x = (h ÷ 2) ÷ tan(θ ÷ 2).</p>
 
-<div class="stage"><svg id="cs" class="wide" viewBox="0 0 900 470" role="img" aria-label="Cross-staff with sliding transom and sighting rays"></svg></div>
+<div class="stage"><svg id="cs" viewBox="0 0 900 470" role="img" aria-label="Cross-staff with sliding transom and sighting rays"></svg></div>
 
 <div class="readout">
   <div><span>Staff reading (altitude θ)</span><b id="rAlt"></b></div>
@@ -218,6 +218,7 @@ svg.addEventListener('pointermove',e=>{
   // Convert radial distance d to staff-centerline x: r = sqrt(x^2 + (h/2)^2) -> just use horizontal projection along current staff
   const raw=projAlongStaff(p);
   posIn=clamp(raw - drag.dx*0.15, 4.0, STAFF_IN-1.5);
+  CabinetSound.tick(860);
   upd();
 });
 const end=()=>{drag=null};
@@ -262,6 +263,18 @@ walkthrough({
     {text:'<p>At <b>20.1 inches</b> along the staff, the top tip touches Polaris and the bottom tip touches the sea. Read the carved scale right beside the brass collar: <b>38.5°</b>—your latitude is 38.5° N.</p>', apply:()=>tweenTo(posFromAlt(38.5,14),14,38.5)},
     {text:'<p>Now try sighting a <b>high tropical Sun (68°)</b> with the same 14-inch transom: you have to pull it to <b>10.4 inches</b>, where the cotangent marks crowd together so tightly that a small slip ruins the reading.</p>', apply:()=>tweenTo(posFromAlt(68,14),14,68)},
     {text:'<p>Swap in the <b>22-inch long transom</b>: the exact same <b>68°</b> Sun now sits comfortably out at <b>16.3 inches</b>, where every degree mark is wide, crisp, and easy to read on a rolling deck.</p>', apply:()=>tweenTo(posFromAlt(68,22),22,68)}
+  ]
+});
+cabinetChallenge({
+  tasks:[
+    {prompt:'With the <b>14″ medium transom</b>, slide the crosspiece until the red sighting ray touches the <b>54° Noon Sun</b>.', setup:()=>tweenTo(28,14,54), check:()=>{
+      const a=altFromPos(posIn,transomIn);
+      return Math.abs(a-54)<0.9?{ok:true,msg:`Aligned at ${a.toFixed(1)}° (${posIn.toFixed(1)} in on staff) ✓`}:{ok:false,msg:`Currently reading ${a.toFixed(1)}°. Slide the transom ${a<54?'closer to':'farther from'} the eye.`};
+    }},
+    {prompt:'Switch to the <b>8″ short transom</b> and measure the low <b>22° trade-wind star</b>.', setup:()=>tweenTo(10,8,22), check:()=>{
+      const a=altFromPos(posIn,transomIn);
+      return (transomIn===8&&Math.abs(a-22)<0.9)?{ok:true,msg:`Aligned at ${a.toFixed(1)}° with the short transom ✓`}:{ok:false,msg:`Use the 8″ transom and slide to 22° (now ${a.toFixed(1)}°).`};
+    }}
   ]
 });
 </script>

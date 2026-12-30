@@ -413,6 +413,7 @@ svg.addEventListener('pointermove',e=>{
     lstDeg=mod(drag.val0+da,360);
     if(drag.follow) syncRuleToSun();
   }
+  CabinetSound.tick(drag.mode==='rule'?1040:740);
   upd();
 });
 const end=()=>{drag=null};
@@ -493,6 +494,18 @@ walkthrough({
     {text:'<p>Now turn the sky forward to <b>22:00</b>. The Sun has dipped well below the northwestern horizon, and the summer stars have swung high into the east.</p>', apply:()=>tweenTo({d:172,la:36.4,hr:22,star:0})},
     {text:'<p>Swing the red rule across <b>Vega</b> (highlighted in red). On the teal rings beneath its brass tip, Vega sits at <b>55° altitude</b> in the east-northeast—easy to spot high over the Sangre de Cristo mountains.</p>', apply:()=>tweenTo({d:172,la:36.4,hr:22,star:0,ruleToStar:true})},
     {text:'<p>Now compare <b>December 21</b> at noon without leaving Taos: the Sun sits on the outer Tropic of Capricorn ring and only climbs to <b>30.2°</b>, with less than 9.7 hours of daylight.</p>', apply:()=>tweenTo({d:355,la:36.4,hr:12,star:6})}
+  ]
+});
+cabinetChallenge({
+  tasks:[
+    {prompt:'Set the date to <b>June 21</b> over Taos and drag the star map until the red Sun dot touches the <b>eastern horizon (sunrise)</b>.', setup:()=>tweenTo({d:172,la:36.4,hr:11,star:0}), check:()=>{
+      const sp=sunPos(doy), sunHA=mod(lstDeg-sp.ra+180,360)-180, aa=altAz(sunHA,sp.dec,lat);
+      return (Math.abs(doy-172)<=3 && Math.abs(aa.alt)<3.5 && aa.az<180)?{ok:true,msg:`Sunrise on Jun 21 · Sun altitude ${aa.alt.toFixed(1)}° in the east ✓`}:{ok:false,msg:`Sun is at ${aa.alt.toFixed(1)}° (${compass(aa.az)}). Bring the red Sun dot onto the eastern teal horizon arc.`};
+    }},
+    {prompt:'Still in Taos on <b>March 21</b> (equinox), turn the sky to <b>solar noon</b> (Sun on the top vertical meridian).', setup:()=>tweenTo({d:80,la:36.4,hr:8,star:0}), check:()=>{
+      const sp=sunPos(doy), sunHA=mod(lstDeg-sp.ra+180,360)-180;
+      return (Math.abs(doy-80)<=3 && Math.abs(sunHA)<6)?{ok:true,msg:`Equinox solar noon · altitude ${altAz(sunHA,sp.dec,lat).alt.toFixed(1)}° ✓`}:{ok:false,msg:`Currently ${$('rTime').textContent}. Turn the rete until the red Sun sits on the top 12h meridian.`};
+    }}
   ]
 });
 </script>

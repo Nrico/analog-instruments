@@ -56,11 +56,11 @@ for(let i=0;i<N;i++) if((N-1-i)%3===0) el('circle',{cx:X(i),cy:124,r:3,class:'do
 const beads=[], digits=[];
 for(let i=0;i<N;i++){
   const hb=el('path',{d:beadPath,class:'bead',tabindex:0,role:'button'});
-  hb.addEventListener('click',()=>{rods[i].h^=1;render()});
+  hb.addEventListener('click',()=>{rods[i].h^=1;CabinetSound.bead();render()});
   const eb=[];
   for(let k=0;k<4;k++){
     const b=el('path',{d:beadPath,class:'bead',tabindex:0,role:'button'});
-    b.addEventListener('click',()=>{const r=rods[i];r.e=(k<r.e)?k:k+1;render()});
+    b.addEventListener('click',()=>{const r=rods[i];r.e=(k<r.e)?k:k+1;CabinetSound.bead();render()});
     eb.push(b);
   }
   beads.push({hb,eb});
@@ -107,6 +107,14 @@ walkthrough({
     {text:'<p>Then the 5 pennies. The pennies rod shows 7. Add a dime (3 becomes 4) and take away 5 pennies by lifting the five bead off the beam (7 becomes 2). Running total: <b>3,242</b>, or $32.42.</p>', apply:()=>setNum(3242)},
     {text:'<p>Add the third item, $12.60. Put 1 on tens of dollars (3 becomes 4) and 2 on dollars (2 becomes 4). For the 6 dimes, the dimes rod shows 4, and 4 + 6 makes exactly 10: add a dollar (4 becomes 5) and clear the dimes rod. The abacus reads <b>4,502</b>.</p>', apply:()=>setNum(4502)},
     {text:'<p>Read the total from left to right: 4,502 cents, which is <b>$45.02</b>. Check: 23.47 + 8.95 + 12.60 = 45.02. Notice that you never wrote a carry down. The rod to the left absorbed it as you went.</p>', apply:()=>setNum(4502)}
+  ]
+});
+const curVal=()=>rods.reduce((a,r)=>a*10+r.h*5+r.e,0);
+cabinetChallenge({
+  tasks:[
+    {prompt:'Click the beads to set <b>4,285</b> on the soroban (remember: top bead = 5).', setup:()=>{rods.forEach(r=>{r.h=0;r.e=0});render()}, check:()=>curVal()===4285?{ok:true,msg:'4,285 — exact! ✓'}:{ok:false,msg:`Currently showing ${curVal().toLocaleString()}. Aim for 4,285.`}},
+    {prompt:'Starting from <b>4,285</b>, add <b>375</b> using the beads (target: 4,660).', setup:()=>setNum(4285), check:()=>curVal()===4660?{ok:true,msg:'4,660 — clean carry! ✓'}:{ok:false,msg:`Currently showing ${curVal().toLocaleString()}. Add 375 to reach 4,660.`}},
+    {prompt:'Clear and set <b>19,508</b> on the right five rods.', setup:()=>{rods.forEach(r=>{r.h=0;r.e=0});render()}, check:()=>curVal()===19508?{ok:true,msg:'19,508 — spot on! ✓'}:{ok:false,msg:`Currently showing ${curVal().toLocaleString()}. Aim for 19,508.`}}
   ]
 });
 </script>

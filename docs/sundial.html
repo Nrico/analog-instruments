@@ -274,6 +274,7 @@ function setFromDial(p){
   // Invert tan(theta) = sin(lat) * tan(H) -> tan(H) = tan(theta)/sin(lat)
   const H=Math.atan2(Math.sin(theta), Math.cos(theta)*Math.sin(lat*DEG))*RAD;
   hr=clamp(12+H/15, 4.5, 19.5);
+  CabinetSound.tick(900);
   upd();
 }
 dial.addEventListener('pointerdown',e=>{
@@ -341,6 +342,13 @@ walkthrough({
     {text:'<p>Now slide the date to <b>November 3</b> at <b>12:00 solar noon</b>. The Equation of Time peaks at <b>+16.3 minutes</b>: the real Sun crosses due south more than 16 minutes ahead of a steady mean clock (11:44 mean time).</p>', apply:()=>tweenTo({h:12,d:307,la:36.4})},
     {text:'<p>Sweep to <b>15:00 (3:00 PM)</b> on the equinox. Notice how the shadow tip sits right on the straight teal <b>Equinox</b> line—on March 21 and September 21, the shadow tip traces a perfectly straight west-to-east line all day.</p>', apply:()=>tweenTo({h:15,d:80,la:36.4})},
     {text:'<p>Finally, carry the dial north to <b>60°N (Oslo)</b>: the gnomon stands steeply at 60°, and the hour lines spread out much more evenly—because closer to the pole, a flat stone lies nearly parallel to the equator.</p>', apply:()=>tweenTo({h:15,d:80,la:60})}
+  ]
+});
+cabinetChallenge({
+  tasks:[
+    {prompt:'On <b>June 21</b> in Taos (36.4°N), drag the shadow to <b>15:00 (III PM)</b> on the eastern half of the dial.', setup:()=>tweenTo({h:9,d:172,la:36.4}), check:()=>{
+      return Math.abs(hr-15)<0.22?{ok:true,msg:`Shadow on III (${fmtHM(hr)}) · Sun altitude ${sunAltAz(hr,solarDec(doy),lat).alt.toFixed(1)}° ✓`}:{ok:false,msg:`Shadow reads ${fmtHM(hr)}. Drag it clockwise onto the III line.`};
+    }}
   ]
 });
 </script>

@@ -287,6 +287,7 @@ svg.addEventListener('pointermove',e=>{
   if(!drag) return;
   yaw=drag.yaw0+(e.clientX-drag.x)*0.45;
   pitch=clamp(drag.pitch0+(e.clientY-drag.y)*0.4,-82,82);
+  CabinetSound.tick(760);
   render();
 });
 const end=()=>{drag=null};
@@ -346,6 +347,14 @@ walkthrough({
     {text:'<p>Spin the hour to <b>18:00 (6:00 PM)</b> on June 21: the Sun is still well above the northwestern horizon ring, over an hour before sunset.</p>', apply:()=>tweenTo({d:172,h:18,la:36.4,yaw:-36,pitch:20})},
     {text:'<p>Jump six months to the <b>winter solstice (December 21)</b> at <b>12:00 noon</b>. Now the Sun sits <b>−23.4° south</b> on the Tropic of Capricorn: most of its daily circle hangs beneath the teal horizon ring, leaving only <b>9.7 hours</b> of daylight and a low 30° noon Sun.</p>', apply:()=>tweenTo({d:355,h:12,la:36.4,yaw:-55,pitch:16})},
     {text:'<p>Finally, carry the sphere north to <b>70°N (Tromsø, Norway)</b> on <b>June 21 at midnight (00:00)</b>. Notice the whole dashed summer circle now floats <em>entirely above</em> the teal horizon ring—the Sun grazes due north and never sets: <b>24 hours of daylight</b>.</p>', apply:()=>tweenTo({d:172,h:0,la:70,yaw:-36,pitch:20})}
+  ]
+});
+cabinetChallenge({
+  tasks:[
+    {prompt:'Keep the date on <b>June 21</b> and slide <b>Latitude</b> north until you hit the <b>Midnight Sun (24.0 h daylight)</b>.', setup:()=>tweenTo({d:172,h:0,la:36.4,yaw:-45,pitch:16}), check:()=>{
+      const cosH0=-Math.tan(lat*DEG)*Math.tan(sunPos(doy).dec*DEG);
+      return cosH0<-1?{ok:true,msg:`At ${lat.toFixed(1)}°N on Jun 21, the whole dashed Sun path stays above the horizon ✓`}:{ok:false,msg:`Daylight is ${$('rDay').textContent} at ${lat.toFixed(1)}°N. Keep sliding Latitude north past the Arctic Circle (66.6°N).`};
+    }}
   ]
 });
 </script>

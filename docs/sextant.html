@@ -261,6 +261,7 @@ function setFromPoint(p){
   const a=Math.atan2(p.x-PX, p.y-PY)/DEG; // degrees right of straight down
   reading=clamp((A0-a)*2,0,120);
   $('fine').value=0;
+  CabinetSound.tick(960);
   upd();
 }
 sex.addEventListener('pointerdown',e=>{
@@ -276,6 +277,7 @@ let fineBase=reading;
 $('fine').addEventListener('pointerdown',()=>{fineBase=reading;$('fine').value=0});
 $('fine').addEventListener('input',e=>{
   reading=clamp(fineBase + (+e.target.value)/60, 0, 120);
+  CabinetSound.tick(1280);
   upd();
 });
 $('fine').addEventListener('change',()=>{fineBase=reading;$('fine').value=0});
@@ -356,6 +358,18 @@ walkthrough({
     {text:'<p>Keep turning until the Sun’s lower rim just kisses the horizon line at <b>41° 15′</b>. Rock the sextant slightly to make sure you caught the highest point of the Sun’s noon arc.</p>', apply:()=>tweenTo(41.25,'41.25|11.5')},
     {text:'<p>Convert altitude to zenith distance: 90° − 41° 15′ = <b>48° 45′</b>. That is how far north of the Sun you are standing.</p>', apply:()=>tweenTo(41.25,'41.25|11.5')},
     {text:'<p>Add the Sun’s declination (+11° 30′ north of the equator): 48° 45′ + 11° 30′ = <b>60° 15′ N</b>—just north of the Shetland Islands. Now try switching to <b>Polaris</b> to see an even simpler night sight.</p>', apply:()=>tweenTo(36.4,'36.4|90')}
+  ]
+});
+cabinetChallenge({
+  tasks:[
+    {prompt:'Bring the <b>Equinox noon Sun</b> down until its lower rim kisses the sea horizon in the eyepiece (use the Fine drum for the last arcminutes).', setup:()=>tweenTo(28,'53.6|0'), check:()=>{
+      const diff=Math.abs(targetAlt-reading);
+      return diff<0.35?{ok:true,msg:`Sight complete: ${fmtDM(reading)} → Latitude ${$('rLat').textContent} ✓`}:{ok:false,msg:`Off by ${fmtDM(diff)} — watch the right eyepiece until the Sun’s lower edge touches the horizon.`};
+    }},
+    {prompt:'Now sight <b>Polaris</b> at night to read Taos’s latitude directly off the arc.', setup:()=>tweenTo(18,'36.4|90'), check:()=>{
+      const diff=Math.abs(targetAlt-reading);
+      return diff<0.35?{ok:true,msg:`Polaris on the horizon at ${fmtDM(reading)} → 36.4° N ✓`}:{ok:false,msg:`Off by ${fmtDM(diff)} — bring the star down onto the sea line.`};
+    }}
   ]
 });
 </script>

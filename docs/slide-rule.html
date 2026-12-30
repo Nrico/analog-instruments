@@ -127,6 +127,7 @@ svg.addEventListener('pointerdown',e=>{
 svg.addEventListener('pointermove',e=>{
   if(!drag)return; const p=pt(e);
   if(drag.mode==='cur') cx=clamp(p.x-OX-drag.dx,0,L); else off=clamp(p.x-drag.dx,-L,L);
+  CabinetSound.tick(drag.mode==='cur'?1100:760);
   upd();
 });
 const end=()=>{drag=null}; svg.addEventListener('pointerup',end); svg.addEventListener('pointercancel',end);
@@ -164,6 +165,18 @@ walkthrough({
     {text:'<p>Place the decimal point using your estimate. The answer is near 150, so 1.45 means <b>145 miles</b>.</p>', apply:()=>tween(L*LG(5.8)-L,L*LG(1.45))},
     {text:'<p>Now the gas. Gallons = 145 ÷ 32, and division is multiplication run backward. Keep the hairline on 1.45 on D, and slide 3.2 on C until it sits under the hairline.</p>', apply:()=>tween(L*(LG(1.45)-LG(3.2)),L*LG(1.45))},
     {text:'<p>Read D opposite the index of C. The left 1 is off the rule, so move the hairline to the right index, the 10: D reads <b>4.53</b>. Since 145 ÷ 32 is a little under 5, the trip uses about <b>4.5 gallons</b>.</p>', apply:()=>tween(L*(LG(1.45)-LG(3.2)),L*(LG(1.45)-LG(3.2))+L)}
+  ]
+});
+cabinetChallenge({
+  tasks:[
+    {prompt:'Multiply <b>3.5 × 2</b>: slide C’s 1 over 3.5 on D, then place the red hairline on 2 on C so D reads <b>7</b>.', setup:()=>tween(0,L*LG(2)), check:()=>{
+      const d=10**(cx/L), s=10**(off/L);
+      return (Math.abs(s-3.5)<0.14 && Math.abs(d-7)<0.2)?{ok:true,msg:`C 1 over ${sig(s)}, D reads ${sig(d)} ✓`}:{ok:false,msg:`Slide C 1 over 3.5 on D (now ${sig(s)}) and hairline to 2 on C (D now ${sig(d)}).`};
+    }},
+    {prompt:'Square a number: close the rule and slide the hairline to <b>4.5</b> on D to read <b>20.25</b> on scale A.', setup:()=>tween(0,L*LG(1.5)), check:()=>{
+      const d=10**(cx/L), a=10**(2*cx/L);
+      return Math.abs(d-4.5)<0.09?{ok:true,msg:`D = ${sig(d)}, A = ${sig(a)} ✓`}:{ok:false,msg:`Hairline is on D = ${sig(d)} (A = ${sig(a)}). Aim for D = 4.5.`};
+    }}
   ]
 });
 </script>

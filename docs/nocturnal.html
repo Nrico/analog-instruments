@@ -272,6 +272,7 @@ svg.addEventListener('pointermove',e=>{
   const da=angDiff(ccwOf(pt(e)),drag.start);
   if(drag.mode==='ali') aliCCW=mod(drag.val0+da,360);
   else wheelCCW=mod(drag.val0+da,360);
+  CabinetSound.tick(drag.mode==='wheel'?700:1020);
   upd();
 });
 const end=()=>{drag=null};
@@ -332,6 +333,15 @@ walkthrough({
     {text:'<p>Now swing the red-lined brass <b>alidade</b> around until its straight edge cuts right through the two gold Pointer stars, <b>Dubhe and Merak</b>.</p>', apply:()=>tweenTo({d:288,hr:22.5})},
     {text:'<p>Read the inner toothed wheel where the alidade crosses it: one and a half teeth clockwise before the 12 Midnight lug—<b>22:30 (10:30 PM)</b>.</p>', apply:()=>tweenTo({d:288,hr:22.5})},
     {text:'<p>Four hours later, at <b>02:30 AM</b>, the Dipper has wheeled 60° counter-clockwise up the eastern sky. Swing the alidade to follow it and the toothed wheel reads <b>02:30</b>—two and a half teeth past Midnight.</p>', apply:()=>tweenTo({d:288,hr:2.5})}
+  ]
+});
+cabinetChallenge({
+  tasks:[
+    {prompt:'On <b>April 15</b>, turn the toothed wheel so its red Date Lug sits on <b>Apr 15</b>, then swing the red alidade onto <b>Dubhe &amp; Merak</b> to read the hour.', setup:()=>tweenTo({d:105,hr:23.0,wCCW:0,aCCW:310}), check:()=>{
+      const trueSky=mod(doyToCCW(doy)+skyHr*15,360);
+      const ed=Math.abs(angDiff(wheelCCW,doyToCCW(doy))), ea=Math.abs(angDiff(aliCCW,trueSky));
+      return (ed<6&&ea<6)?{ok:true,msg:`Aligned! The nocturnal reads ${$('rRead').textContent} ✓`}:{ok:false,msg:ed>=6?'First drag the toothed inner wheel so the red Date Lug points to Apr 15.':'Date Lug is good—now swing the long alidade onto the gold Pointer stars.'};
+    }}
   ]
 });
 </script>

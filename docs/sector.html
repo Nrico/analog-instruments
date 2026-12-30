@@ -116,18 +116,24 @@ function draw(){
 
 const pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())};
 let drag=false;
-function setFrom(p){phi=Math.min(60*deg,Math.max(4*deg,Math.abs(Math.atan2(p.x-HX,HY-p.y))));draw()}
+function setFrom(p){phi=Math.min(60*deg,Math.max(4*deg,Math.abs(Math.atan2(p.x-HX,HY-p.y))));CabinetSound.tick(820);draw()}
 svg.addEventListener('pointerdown',e=>{drag=true;svg.setPointerCapture(e.pointerId);setFrom(pt(e))});
 svg.addEventListener('pointermove',e=>{if(drag)setFrom(pt(e))});
 svg.addEventListener('pointerup',()=>drag=false); svg.addEventListener('pointercancel',()=>drag=false);
 
+let cancelTw=null;
+function tweenPhi(target){
+  if(cancelTw) cancelTw();
+  const p0=phi;
+  cancelTw=cabinetTween({duration:600,onUpdate:e=>{phi=p0+(target-p0)*e;draw()}});
+}
 $('open').onclick=()=>{
   const which=$('line').value, n=+$('n').value, mm=+$('span').value;
   const r=dist[which](Math.min(Math.max(n,1),maxN[which])), s=mm*PXMM/(2*r);
   if(!(s>0)||s>=1){$('msg').textContent='That span is too wide for this mark. Try a larger mark or a shorter span.';return}
   const alpha=Math.asin(s), p=alpha-(which==='ar'?-OFF:OFF);
   if(p<4*deg||p>60*deg){$('msg').textContent='The sector cannot open that far for this mark. Try a different mark.';return}
-  $('msg').textContent=''; phi=p; draw();
+  $('msg').textContent=''; tweenPhi(p);
 };
 ['line','n','m'].forEach(id=>$(id).addEventListener('input',draw));
 draw();
@@ -142,6 +148,14 @@ walkthrough({
     {text:'<p>Without changing the opening, measure the span between the 35 marks: <b>48.3 mm</b>. Measure 48.3 mm along the route from home and mark your lunch stop. Check: 80 × 35 ÷ 58 = 48.3.</p>', apply:()=>setS({line:'ar',n:58,m:35,span:80},true)},
     {text:'<p>Now an area problem. Your square garden bed is 4 ft on a side, and you want one with twice the area. Switch to the line of planes. Let 10 mm stand for 1 ft, and open the sector so mark <b>10</b> spans <b>40 mm</b>, the 4 ft side.</p>', apply:()=>setS({line:'pl',n:10,m:20,span:40},true)},
     {text:'<p>Read the span at mark <b>20</b>, double 10: <b>56.6 mm</b>. The new bed should be about 5.66 ft, or 5 ft 8 in, on a side. Doubling a square’s area does not double its sides. It multiplies them by √2.</p>', apply:()=>setS({line:'pl',n:10,m:20,span:40},true)}
+  ]
+});
+cabinetChallenge({
+  tasks:[
+    {prompt:'Drag the arms on the <b>Arithmetic</b> line until mark <b>100</b> spans <b>60 mm</b> (mark 60 will read 36 mm).', setup:()=>{setS({line:'ar',n:100,m:60,span:60},false);tweenPhi(10*deg)}, check:()=>{
+      const s1=parseFloat($('r1').textContent);
+      return ($('line').value==='ar'&&Math.abs(s1-60)<2.2)?{ok:true,msg:`Span at 100 = ${s1.toFixed(1)} mm (mark 60 = ${$('r2').textContent}) ✓`}:{ok:false,msg:`Span at first mark is ${s1.toFixed(1)} mm. Drag the arms wider/closer to hit 60 mm.`};
+    }}
   ]
 });
 </script>

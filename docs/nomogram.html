@@ -159,6 +159,7 @@ function move(p){
   const s=state[mode];
   if(mode==='mult') s[dragK]=clamp(10**((Y0-p.y)*2/HH),1,100);
   else {const u=dragK==='a'?U1:U2; s[dragK]=clamp(((p.x-O.x)*u.x+(p.y-O.y)*u.y)/K,1,100)}
+  CabinetSound.tick(960);
   update();
 }
 svg.addEventListener('pointermove',e=>{if(dragK) move(pt(e))});
@@ -171,7 +172,18 @@ function setMode(m){
 }
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
 drawStatic();
-const setNM=(m,a,b)=>{state[m]={a,b};setMode(m)};
+let cancelTw=null;
+const setNM=(m,a,b)=>{
+  if(cancelTw) cancelTw();
+  if(m!==mode){state[m]={a,b};setMode(m);return}
+  const a0=state[m].a, b0=state[m].b;
+  const isM=m==='mult';
+  cancelTw=cabinetTween({duration:600,onUpdate:e=>{
+    state[m].a=isM?10**(Math.log10(a0)+(Math.log10(a)-Math.log10(a0))*e):a0+(a-a0)*e;
+    state[m].b=isM?10**(Math.log10(b0)+(Math.log10(b)-Math.log10(b0))*e):b0+(b-b0)*e;
+    update();
+  }});
+};
 walkthrough({
   mount:'#walk',
   title:'Distance driven, and two water sources',
@@ -183,6 +195,18 @@ walkthrough({
     {text:'<p>Switch to the parallel chart. Set both handles to 60 to get a feel for it: two sources that each take 60 minutes fill the tank in <b>30</b> minutes together, which makes sense, since each fills half.</p>', apply:()=>setNM('par',60,60)},
     {text:'<p>Now the real problem. Leave R₁ at 60 for the pump and drag R₂ to <b>30</b> for the hose. The straightedge crosses the middle scale at <b>20</b>.</p>', apply:()=>setNM('par',60,30)},
     {text:'<p>With both running, the tank fills in <b>20 minutes</b>. The arithmetic behind it: the pump does 1/60 of the tank per minute and the hose 1/30, and 1/60 + 1/30 = 1/20. The same chart combines electrical resistors, two painters sharing a job and camera lens focus.</p>', apply:()=>setNM('par',60,30)}
+  ]
+});
+cabinetChallenge({
+  tasks:[
+    {prompt:'On the multiplication chart, set <b>A = 12</b> and <b>B = 5</b> to cross <b>60</b> on the middle scale.', setup:()=>{state.mult={a:3,b:3};setMode('mult')}, check:()=>{
+      const s=state.mult;
+      return (mode==='mult'&&Math.abs(s.a-12)<1&&Math.abs(s.b-5)<0.4)?{ok:true,msg:`${sig(s.a)} × ${sig(s.b)} = ${sig(s.a*s.b)} ✓`}:{ok:false,msg:`Set Multiplication mode with A ≈ 12 (now ${sig(s.a)}) and B ≈ 5 (now ${sig(s.b)}).`};
+    }},
+    {prompt:'Switch to <b>Parallel resistors</b> and wire two <b>40 Ω</b> resistors (R₁ = 40, R₂ = 40) to read <b>20 Ω</b>.', setup:()=>{state.par={a:80,b:80};setMode('par')}, check:()=>{
+      const s=state.par, r=s.a*s.b/(s.a+s.b);
+      return (mode==='par'&&Math.abs(s.a-40)<2.5&&Math.abs(s.b-40)<2.5)?{ok:true,msg:`R₁=${sig(s.a)}, R₂=${sig(s.b)} → R = ${sig(r)} Ω ✓`}:{ok:false,msg:`Currently R₁=${sig(s.a)}, R₂=${sig(s.b)} (R=${sig(r)}). Drag both near 40.`};
+    }}
   ]
 });
 </script>
