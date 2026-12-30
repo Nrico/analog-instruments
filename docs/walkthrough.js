@@ -1,5 +1,6 @@
-/* Shared cabinet chrome, workbench layout, tactile Web Audio, SVG depth,
-   worked-example stepper, and interactive practice challenges. */
+/* Shared cabinet chrome, sticky workbench layout (graphic always stays visible),
+   tabbed Worked Example / Try It Yourself panel, tactile Web Audio, SVG depth,
+   and interactive practice challenges. */
 (function(){
   const CATALOG = [
     {file:'abacus.html',          name:'Abacus',              fam:'Calculating',        layout:'wide',  cue:'Click beads to move them to the beam'},
@@ -18,7 +19,7 @@
     {file:'armillary-sphere.html',name:'Armillary sphere',    fam:'Sky and navigation', layout:'split', cue:'Drag anywhere to orbit the brass rings in 3D'}
   ];
 
-  // ---- Theme persistence ----
+  // ---- Theme & Sound persistence ----
   const THEME_KEY = 'analog-theme';
   const SOUND_KEY = 'analog-sound';
   function applyTheme(mode){
@@ -98,7 +99,7 @@
   window.CabinetSound = Sound;
 
   // ---- Shared smooth tween helper ----
-  window.cabinetTween = function({from, to, duration = 650, onUpdate, onDone}){
+  window.cabinetTween = function({duration = 650, onUpdate, onDone}){
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const t0 = performance.now(), D = reduce ? 0 : duration;
     let alive = true;
@@ -113,6 +114,18 @@
     requestAnimationFrame(frame);
     return () => { alive = false; };
   };
+
+  // ---- Subtle brass border pulse on .stage so visual changes are unmistakable ----
+  let pulseTimer = null;
+  function pulseStage(){
+    const st = document.querySelector('.stage');
+    if(!st) return;
+    st.classList.remove('pulse');
+    void st.offsetWidth;
+    st.classList.add('pulse');
+    clearTimeout(pulseTimer);
+    pulseTimer = setTimeout(() => st.classList.remove('pulse'), 550);
+  }
 
   // ---- Header chrome (Theme & Sound toggles) ----
   function enhanceHeader(isIndex){
@@ -177,7 +190,6 @@
       flt.appendChild(fe);
       defs.appendChild(flt);
 
-      // Apply subtle depth to movable layers
       svg.querySelectorAll('.cursor,.rete-g,.alidade,.rule-bar,.arm,.transom').forEach(el => {
         if(!el.closest('defs')) el.classList.add('cab-float');
       });
@@ -194,7 +206,42 @@
     }
   }
 
-  // ---- Workbench assembly (keeps instrument + controls + readout + walkthrough in one viewport!) ----
+  // ---- Tabbed learning card helper (keeps Worked Example & Challenge in one compact slot!) ----
+  let tabsCard = null, tabList = null, walkPane = null, chalPane = null, tabWalkBtn = null, tabChalBtn = null;
+  function ensureTabsCard(side){
+    if(tabsCard) return;
+    tabsCard = document.createElement('div'); tabsCard.className = 'wb-tabs-card';
+    tabList = document.createElement('div'); tabList.className = 'wb-tablist'; tabList.setAttribute('role', 'tablist');
+    tabList.hidden = true; // shown once both tabs exist
+
+    tabWalkBtn = document.createElement('button');
+    tabWalkBtn.type = 'button'; tabWalkBtn.className = 'wb-tab'; tabWalkBtn.setAttribute('role', 'tab');
+    tabWalkBtn.setAttribute('aria-selected', 'true'); tabWalkBtn.textContent = 'Worked example';
+
+    tabChalBtn = document.createElement('button');
+    tabChalBtn.type = 'button'; tabChalBtn.className = 'wb-tab'; tabChalBtn.setAttribute('role', 'tab');
+    tabChalBtn.setAttribute('aria-selected', 'false'); tabChalBtn.textContent = 'Try it yourself';
+
+    walkPane = document.createElement('div'); walkPane.className = 'wb-pane'; walkPane.setAttribute('role', 'tabpanel');
+    chalPane = document.createElement('div'); chalPane.className = 'wb-pane'; chalPane.setAttribute('role', 'tabpanel');
+    chalPane.hidden = true;
+
+    const selectTab = which => {
+      const isWalk = which === 'walk';
+      tabWalkBtn.setAttribute('aria-selected', String(isWalk));
+      tabChalBtn.setAttribute('aria-selected', String(!isWalk));
+      walkPane.hidden = !isWalk;
+      chalPane.hidden = isWalk;
+    };
+    tabWalkBtn.addEventListener('click', () => selectTab('walk'));
+    tabChalBtn.addEventListener('click', () => selectTab('chal'));
+
+    tabList.append(tabWalkBtn, tabChalBtn);
+    tabsCard.append(tabList, walkPane, chalPane);
+    side.appendChild(tabsCard);
+  }
+
+  // ---- Workbench assembly (sticky graphic + compact tabbed learning card!) ----
   let wbInitDone = false;
   function initWorkbench(){
     if(wbInitDone) return;
@@ -202,7 +249,7 @@
     const file = (location.pathname.split('/').pop() || 'index.html');
     const idx = CATALOG.findIndex(c => c.file === file);
     enhanceHeader(idx < 0);
-    if(idx < 0) return; // index.html
+    if(idx < 0) return;
 
     const entry = CATALOG[idx];
     const wrap = document.querySelector('.wrap');
@@ -217,14 +264,12 @@
       if(lede) hd.appendChild(lede);
     }
 
-    // Build .workbench container right before the first interactive block
     const wb = document.createElement('div');
     wb.className = 'workbench ' + (entry.layout === 'wide' ? 'wb-wide' : 'wb-split');
     const main = document.createElement('div'); main.className = 'wb-main';
     const side = document.createElement('div'); side.className = 'wb-side';
     wb.append(main, side);
 
-    // Insert workbench where the earliest of stage/controls/hint sits
     const candidates = [...wrap.children].filter(el =>
       el.classList.contains('stage') || el.classList.contains('controls') ||
       el.classList.contains('hint') || el.classList.contains('readout') ||
@@ -233,24 +278,26 @@
     if(candidates.length) candidates[0].before(wb);
     else wrap.appendChild(wb);
 
-    // Main column: stage + readout (or Napier #work)
+    // Sticky main column: instrument stage + readout
     main.appendChild(stage);
     const readout = wrap.querySelector(':scope > .readout');
     if(readout) main.appendChild(readout);
-    const work = wrap.querySelector(':scope > #work');
-    if(work && entry.file === 'napiers-bones.html') main.appendChild(work);
 
-    // Side column: controls + hints in a neat card, then walkthrough & challenge
+    // Side column: controls card + tabbed Worked Example / Challenge card
     const ctrls = [...wrap.querySelectorAll(':scope > .controls, :scope > .hint')];
     if(ctrls.length){
       const card = document.createElement('div'); card.className = 'wb-ctrl-card';
       ctrls.forEach(c => card.appendChild(c));
       side.appendChild(card);
     }
+
+    ensureTabsCard(side);
     const walk = wrap.querySelector(':scope > #walk');
-    if(walk) side.appendChild(walk);
-    const chal = wrap.querySelector(':scope > #challenge');
-    if(chal) side.appendChild(chal);
+    if(walk) walkPane.appendChild(walk);
+
+    // Napier's bones diagonal breakdown sits below the workbench (not inside sticky main, so rods stay pinned!)
+    const work = wrap.querySelector(':scope > #work');
+    if(work) wb.after(work);
 
     // Prev / Next cabinet navigation at bottom
     const prev = CATALOG[(idx - 1 + CATALOG.length) % CATALOG.length];
@@ -266,7 +313,7 @@
     enhanceSVGs(entry.cue);
   }
 
-  // ---- Worked-example stepper (upgraded with clickable step dots + keyboard arrows) ----
+  // ---- Worked-example stepper (with clickable step dots, keyboard arrows & stage pulse) ----
   window.walkthrough = function({mount, title, scenario, steps}){
     initWorkbench();
     const host = document.querySelector(mount);
@@ -274,7 +321,7 @@
     host.className = 'walk';
     const dotsHtml = steps.map((_, k) => `<button type="button" class="walk-dot" data-step="${k}" aria-label="Go to step ${k + 1}"></button>`).join('');
     host.innerHTML =
-      `<h2>Worked example: ${title}</h2>
+      `<h2>${title}</h2>
        <p class="scenario">${scenario}</p>
        <div class="walk-body" hidden>
          <div class="walk-head">
@@ -302,6 +349,7 @@
         d.setAttribute('aria-current', k === i ? 'step' : 'false');
       });
       if(steps[i].apply) steps[i].apply();
+      pulseStage();
       Sound.step();
       back.hidden = i === 0;
       next.textContent = i === steps.length - 1 ? 'Start over' : 'Next step';
@@ -316,13 +364,17 @@
     });
   };
 
-  // ---- Interactive "Try a challenge" widget ----
+  // ---- Interactive "Try it yourself" challenge tab ----
   window.cabinetChallenge = function({title = 'Try it yourself', tasks}){
     initWorkbench();
     const side = document.querySelector('.wb-side') || document.querySelector('.wrap');
     if(!side || !tasks || !tasks.length) return;
+    ensureTabsCard(side);
+    tabList.hidden = false;
+    tabChalBtn.textContent = `Try it yourself (${tasks.length})`;
+
     let host = document.getElementById('challenge');
-    if(!host){ host = document.createElement('div'); host.id = 'challenge'; side.appendChild(host); }
+    if(!host){ host = document.createElement('div'); host.id = 'challenge'; chalPane.appendChild(host); }
     host.className = 'chal';
     host.innerHTML =
       `<div class="chal-head"><h3>${title}</h3><span class="chal-num" style="font-size:.85rem;color:var(--ink-soft);font-style:italic">${tasks.length} ${tasks.length === 1 ? 'problem' : 'problems'}</span></div>
@@ -330,21 +382,23 @@
          <p class="chal-prompt"></p>
          <div class="chal-status" aria-live="polite"></div>
        </div>
+       <p class="chal-intro" style="color:var(--ink-soft)">Set the instrument yourself to solve a real problem, then check your reading.</p>
        <div class="chal-nav">
-         <button type="button" class="c-start">Try a challenge</button>
+         <button type="button" class="c-start">Start challenge</button>
          <button type="button" class="c-check" hidden>Check my setting</button>
          <button type="button" class="c-next" hidden>Another problem</button>
        </div>`;
-    const bodyEl = host.querySelector('.chal-body'), numEl = host.querySelector('.chal-num'),
-          promptEl = host.querySelector('.chal-prompt'), statEl = host.querySelector('.chal-status'),
-          startBtn = host.querySelector('.c-start'), chkBtn = host.querySelector('.c-check'),
-          nxtBtn = host.querySelector('.c-next');
+    const bodyEl = host.querySelector('.chal-body'), introEl = host.querySelector('.chal-intro'),
+          numEl = host.querySelector('.chal-num'), promptEl = host.querySelector('.chal-prompt'),
+          statEl = host.querySelector('.chal-status'), startBtn = host.querySelector('.c-start'),
+          chkBtn = host.querySelector('.c-check'), nxtBtn = host.querySelector('.c-next');
     let cur = 0, solved = false;
     function load(k){
       cur = ((k % tasks.length) + tasks.length) % tasks.length;
       solved = false;
       const t = tasks[cur];
       bodyEl.hidden = false;
+      introEl.hidden = true;
       startBtn.hidden = true;
       chkBtn.hidden = false;
       nxtBtn.hidden = tasks.length < 2;
@@ -353,6 +407,7 @@
       statEl.textContent = '';
       statEl.classList.remove('ok');
       if(t.setup) t.setup();
+      pulseStage();
       Sound.step();
     }
     function verify(){
@@ -360,6 +415,7 @@
       if(res === true || (res && res.ok)){
         statEl.textContent = (res && res.msg) || 'Spot on ✓';
         statEl.classList.add('ok');
+        pulseStage();
         if(!solved){ solved = true; Sound.chime(); }
       } else {
         statEl.textContent = (res && res.msg) || 'Not quite yet—keep adjusting the instrument.';
@@ -373,7 +429,6 @@
     return {start: () => load(0), verify, next: () => load(cur + 1)};
   };
 
-  // Run header enhancement even on index.html where walkthrough() isn't called
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => initWorkbench());
   else initWorkbench();
 })();
